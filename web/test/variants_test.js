@@ -30,6 +30,22 @@ function checkCohort(label, cfg, log) {
             + between[0].t + " outside a storm");
     } else if (between.length === 0) {
         fail(label + " storms + scattered: no scattered drop between storms (sub-mode not exercised)");
+    } else {
+        // A member's clock starts after the calm spell: its first drop after a storm reconnect is
+        // one up-spell later, not exactly cohortScatterDelay (the members must not drop in sync).
+        const gaps = [], lastDown = {}, lastUp = {};
+        for (const ev of log) {
+            if (ev.kind === "down") {
+                if (!atStorm(ev.t) && lastUp[ev.edge] !== undefined && atStorm(lastDown[ev.edge]))
+                    gaps.push(ev.t - lastUp[ev.edge]);
+                lastDown[ev.edge] = ev.t;
+            } else lastUp[ev.edge] = ev.t;
+        }
+        if (gaps.length === 0) fail(label + " vacuous: no storm member dropped again between storms");
+        gaps.sort((a, b) => a - b);
+        const median = gaps[Math.floor(gaps.length / 2)];
+        if (median <= cfg.cohortScatterDelay + 1) fail(label + " members drop again in sync: median gap "
+            + median.toFixed(1) + " s after a storm reconnect, cohortScatterDelay = " + cfg.cohortScatterDelay + " s");
     }
     return "  links: " + downs.length + " drops (" + between.length + " between storms), " + ups + " reconnects";
 }

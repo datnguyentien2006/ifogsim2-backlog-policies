@@ -92,7 +92,8 @@ public class SimParams {
     /** COHORT + {@link #cohortStormsOnly} = false: seconds a reconnected storm member waits before
      *  it resumes its own SCATTERED drop clock. The wait models the calm spell that usually follows
      *  a storm; after it the edge drops and reconnects on its per-edge scattered schedule
-     *  ({@link #dropRateOfEdge}/{@link #downMeanOfEdge}, cv {@link #downCV}). Ignored when
+     *  ({@link #dropRateOfEdge}/{@link #downMeanOfEdge}, cv {@link #downCV}): its next drop comes
+     *  one up-spell after the wait, so the storm's members do not drop again in sync. Ignored when
      *  {@link #cohortStormsOnly} = true (storms-only regime). */
     public double cohortScatterDelay = 90.0;
 

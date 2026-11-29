@@ -362,7 +362,10 @@ class Engine {
                     e.restorePlanned = undefined;
                     this.setLink(e, false, now);
                     if (!cfg.cohortStormsOnly) {
-                        e.nextMove = { t: now + Math.max(0, cfg.cohortScatterDelay || 0), toDown: true };
+                        // calm spell, then the member's own scattered clock starts (one up-spell), so
+                        // the members do not all drop again exactly cohortScatterDelay after reconnecting
+                        const upSpell = this.outageRng.expDraw(1 / Math.max(1e-9, dropRateOfEdge(cfg, e.index)));
+                        e.nextMove = { t: now + Math.max(0, cfg.cohortScatterDelay || 0) + upSpell, toDown: true };
                     }
                 }
             }

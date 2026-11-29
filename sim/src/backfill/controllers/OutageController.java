@@ -163,9 +163,10 @@ public class OutageController extends SimEntity {
             if (p.outageMode == SimParams.OutageMode.SCATTERED || !p.cohortStormsOnly) {
                 boolean wasStorm = stormDown[idx];
                 stormDown[idx] = false;
-                double upWait = (p.outageMode == SimParams.OutageMode.COHORT && wasStorm)
-                        ? p.cohortScatterDelay            // calm spell after a storm, then scattered resumes
-                        : drawUpSpell(idx);               // normal per-edge scattered clock
+                double upWait = drawUpSpell(idx);           // per-edge scattered clock
+                // After a storm the clock only starts once the calm spell is over, so the members
+                // do not all drop again exactly cohortScatterDelay after reconnecting together.
+                if (p.outageMode == SimParams.OutageMode.COHORT && wasStorm) upWait += p.cohortScatterDelay;
                 send(getId(), upWait, BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, true, epoch[idx]));
             }
         }
