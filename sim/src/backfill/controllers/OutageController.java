@@ -3,6 +3,7 @@ package backfill.controllers;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 import org.cloudbus.cloudsim.core.CloudSim;
@@ -12,6 +13,7 @@ import org.cloudbus.cloudsim.core.SimEvent;
 import backfill.BackfillEvents;
 import backfill.SimParams;
 import backfill.devices.EdgeServerDevice;
+import backfill.util.SpellDistribution;
 
 /**
  * Connectivity-event module (project step 2): each edge server loses its link to the center and
@@ -28,23 +30,78 @@ import backfill.devices.EdgeServerDevice;
  *       {@code cohortFraction} of the (currently connected) edges drops AT THE SAME INSTANT; each
  *       member's down-spell is log-normal with the same mean but a small cv ({@code cohortCV}),
  *       so several edges restore their links within a short window of each other — a realistic
- *       simultaneous-reconnection burst that piles backlog onto the scheduler at once.</li>
+ *       simultaneous-reconnection burst that piles backlog onto the scheduler at once. By default
+ *       ({@link SimParams#cohortStormsOnly} = true) a reconnected member stays up until a later
+ *       storm picks it, so the regime is exactly storms-only, one chain per edge. Setting the flag
+ *       to false mixes the storm with scattered drops: a reconnected member waits
+ *       {@link SimParams#cohortScatterDelay} seconds (default 90 s) and then resumes its own
+ *       per-edge SCATTERED clock.</li>
  * </ul>
+ *
+ * <p>Exponential and log-normal are the defaults: {@link SimParams#upSpellDist} and
+ * {@link SimParams#downSpellDist} switch either spell to any {@link SpellDistribution} with the
+ * same mean.</p>
  */
 public class OutageController extends SimEntity {
 
     /** Payload: which edge moves to which state next. */
     public record OutageMove(int edgeIndex, boolean toDown) { }
 
+    /** Fail-fast cap on handled link moves: a count this high almost always means a time-unit mistake. */
+    static final int MAX_MOVES = 1_000_000;
+
     private final SimParams p;
     private final List<EdgeServerDevice> edges;
     private final Random rng;
+    /** COHORT + !cohortStormsOnly: which edges were last taken down by a storm (so their first
+     *  reconnection waits {@link SimParams#cohortScatterDelay} before resuming scattered drops). */
+    private final boolean[] stormDown;
+    private long moveCount = 0;
 
     public OutageController(String name, SimParams params, List<EdgeServerDevice> edges) {
-        super(name);
+        super(validatedName(name, params, edges));
         this.p = params;
         this.edges = edges;
         this.rng = new Random(params.seed * 8191L + 101);
+        this.stormDown = new boolean[params.numEdges];
+    }
+
+    /** Validates the arguments before SimEntity registers the entity with CloudSim. */
+    private static String validatedName(String name, SimParams params, List<EdgeServerDevice> edges) {
+        Objects.requireNonNull(params, "params");
+        Objects.requireNonNull(edges, "edges");
+        Objects.requireNonNull(params.outageMode, "outageMode");
+        Objects.requireNonNull(params.upSpellDist, "upSpellDist");
+        Objects.requireNonNull(params.downSpellDist, "downSpellDist");
+
+        // Per-edge up/down spells: SCATTERED, and COHORT members once their storm is over.
+        if (params.outageMode == SimParams.OutageMode.SCATTERED || !params.cohortStormsOnly) {
+            requireNonNegative(params.dropRatePerEdge, "dropRatePerEdge");
+            requireUnitRange(params.outageRateSpread, "outageRateSpread");
+            requireUnitRange(params.outageDownSpread, "outageDownSpread");
+            requireCv(params.upSpellDist, params.upCV, "upCV");
+            requireCv(params.downSpellDist, params.downCV, "downCV");
+        }
+        requirePositive(params.downMean, "downMean");
+
+        if (params.outageMode == SimParams.OutageMode.COHORT) {
+            requirePositive(params.cohortPeriod, "cohortPeriod");
+            if (!(params.cohortFraction > 0 && params.cohortFraction <= 1))
+                throw new IllegalArgumentException("cohortFraction must be in (0, 1], got " + params.cohortFraction);
+            requireCv(params.downSpellDist, params.cohortCV, "cohortCV");
+            if (!params.cohortStormsOnly) requireNonNegative(params.cohortScatterDelay, "cohortScatterDelay");
+        }
+
+        if (edges.isEmpty()) throw new IllegalArgumentException("edges must not be empty");
+        if (edges.size() != params.numEdges)
+            throw new IllegalArgumentException("edges.size() must equal params.numEdges: expected "
+                    + params.numEdges + ", got " + edges.size());
+        for (int i = 0; i < edges.size(); i++) {
+            if (edges.get(i).edgeIndex != i)
+                throw new IllegalArgumentException("edges[" + i + "].edgeIndex must be " + i
+                        + ", got " + edges.get(i).edgeIndex);
+        }
+        return name;
     }
 
     @Override
@@ -77,13 +134,24 @@ public class OutageController extends SimEntity {
     // ------------------------------------------------------------------ state machine
 
     private void handleMove(OutageMove move) {
+        if (++moveCount > MAX_MOVES)
+            throw new IllegalStateException("OutageController: more than " + MAX_MOVES
+                    + " link moves; check that rates are per second and durations in seconds");
         EdgeServerDevice dev = edges.get(move.edgeIndex());
         if (move.toDown()) {
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_DOWN);
             send(getId(), drawDownSpell(move.edgeIndex()), BackfillEvents.OUTAGE_MOVE, new OutageMove(move.edgeIndex(), false));
         } else {
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_UP);
-            send(getId(), drawUpSpell(move.edgeIndex()), BackfillEvents.OUTAGE_MOVE, new OutageMove(move.edgeIndex(), true));
+            // COHORT + cohortStormsOnly: a reconnected storm member stays up until a later storm.
+            if (p.outageMode == SimParams.OutageMode.SCATTERED || !p.cohortStormsOnly) {
+                boolean wasStorm = stormDown[move.edgeIndex()];
+                stormDown[move.edgeIndex()] = false;
+                double upWait = (p.outageMode == SimParams.OutageMode.COHORT && wasStorm)
+                        ? p.cohortScatterDelay            // calm spell after a storm, then scattered resumes
+                        : drawUpSpell(move.edgeIndex());  // normal per-edge scattered clock
+                send(getId(), upWait, BackfillEvents.OUTAGE_MOVE, new OutageMove(move.edgeIndex(), true));
+            }
         }
     }
 
@@ -102,6 +170,7 @@ public class OutageController extends SimEntity {
         for (int k = 0; k < size; k++) {
             int idx = candidates.get(k);
             EdgeServerDevice dev = edges.get(idx);
+            stormDown[idx] = true;
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_DOWN);
             // Same mean, small cv => the storm's members reconnect within a short window.
             send(getId(), drawDownSpellCohort(), BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, false));
@@ -111,35 +180,46 @@ public class OutageController extends SimEntity {
 
     // ----------------------------------------------------------------------------- draws
 
-    /** Exponential link-up spell duration for one edge: its own Poisson drop process at rate
-     *  {@code p.dropRateOfEdge(edge)} — every edge has its own drop probability. */
+    /** Link-up spell for one edge with mean 1 / {@code p.dropRateOfEdge(edge)} — every edge has
+     *  its own drop probability (exponential by default: a Poisson drop process). */
     private double drawUpSpell(int edge) {
         double mean = 1.0 / Math.max(1e-9, p.dropRateOfEdge(edge));
-        return expDraw(mean);
+        return p.upSpellDist.draw(rng, mean, p.upCV);
     }
 
-    /** Log-normal down-spell for one edge with its own mean {@code p.downMeanOfEdge(edge)}
+    /** Down-spell for one edge with its own mean {@code p.downMeanOfEdge(edge)}
      *  (wide cv => scattered reconnection). */
     private double drawDownSpell(int edge) {
-        return lognormalDraw(p.downMeanOfEdge(edge), Math.max(0.01, p.downCV));
+        return p.downSpellDist.draw(rng, p.downMeanOfEdge(edge), p.downCV);
     }
 
-    /** Log-normal down-spell with the cohort's small cv (light-tailed => aligned reconnection).
+    /** Down-spell with the cohort's small cv (light-tailed => aligned reconnection).
      *  Storms are fleet-wide events, so the per-edge down-mean spread does not apply. */
     private double drawDownSpellCohort() {
-        return lognormalDraw(p.downMean, Math.max(0.01, p.cohortCV));
+        return p.downSpellDist.draw(rng, p.downMean, p.cohortCV);
     }
 
-    private double expDraw(double mean) {
-        double u = rng.nextDouble();
-        if (u <= 0.0) u = 1e-12;
-        return Math.max(1e-6, -mean * Math.log(u));
+    // ------------------------------------------------------------------------ validation
+
+    private static void requireCv(SpellDistribution dist, double cv, String name) {
+        if (!dist.acceptsCv(cv))
+            throw new IllegalArgumentException(name + " must be finite and >= 0"
+                    + (dist == SpellDistribution.UNIFORM ? " and <= 0.577 (1/sqrt(3)) for UNIFORM" : "")
+                    + ", got " + cv);
     }
 
-    private double lognormalDraw(double mean, double cv) {
-        double sigma2 = Math.log(1.0 + cv * cv);
-        double mu = Math.log(Math.max(1e-9, mean)) - sigma2 / 2.0;
-        double z = rng.nextGaussian();
-        return Math.max(1e-6, Math.exp(mu + Math.sqrt(sigma2) * z));
+    private static void requirePositive(double value, String name) {
+        if (!Double.isFinite(value) || value <= 0)
+            throw new IllegalArgumentException(name + " must be finite and > 0, got " + value);
+    }
+
+    private static void requireNonNegative(double value, String name) {
+        if (!Double.isFinite(value) || value < 0)
+            throw new IllegalArgumentException(name + " must be finite and >= 0, got " + value);
+    }
+
+    private static void requireUnitRange(double value, String name) {
+        if (!(value >= 0 && value <= 1))
+            throw new IllegalArgumentException(name + " must be in [0, 1], got " + value);
     }
 }
