@@ -71,7 +71,7 @@ public class SimParams {
     public double outageDownSpread = 0.3;
     /** COHORT mode: seconds between storms; a random {@link #cohortFraction} of the edges drops each time. */
     public double cohortPeriod = 120.0;
-    /** COHORT mode: fraction of edges joining each storm. */
+    /** COHORT mode: fraction of the N edges joining each storm (drawn among the connected ones). */
     public double cohortFraction = 0.5;
     /** COHORT mode: cv of member reconnect offsets within one storm (small => simultaneous reconnection). */
     public double cohortCV = 0.15;

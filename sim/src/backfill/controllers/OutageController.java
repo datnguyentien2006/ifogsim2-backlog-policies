@@ -26,8 +26,9 @@ import backfill.util.SpellDistribution;
  *       cv {@code downCV}, so edges reconnect at scattered, uncorrelated points in time. The
  *       per-edge rates and durations ramp linearly around the fleet means, so every edge owns a
  *       distinct (drop probability, outage duration) pair.</li>
- *   <li><b>COHORT</b> — storms: every {@code cohortPeriod} seconds a random subset of
- *       {@code cohortFraction} of the (currently connected) edges drops AT THE SAME INSTANT; each
+ *   <li><b>COHORT</b> — storms: every {@code cohortPeriod} seconds
+ *       {@code round(cohortFraction * N)} edges, drawn at random among the currently connected
+ *       ones (all of them if fewer are up), drop AT THE SAME INSTANT; each
  *       member's down-spell is log-normal with the same mean but a small cv ({@code cohortCV}),
  *       so several edges restore their links within a short window of each other — a realistic
  *       simultaneous-reconnection burst that piles backlog onto the scheduler at once. By default
