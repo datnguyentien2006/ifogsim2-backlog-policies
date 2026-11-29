@@ -1,8 +1,5 @@
 package backfill;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import backfill.util.SpellDistribution;
 
 /**

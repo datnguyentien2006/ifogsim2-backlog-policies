@@ -6,10 +6,12 @@ Inputs : results/runs/<scenario>/run_<scenario>_s<seed>_<policy>_run.csv   (one 
 Outputs: analysis/figures/*.png  +  analysis/tables.md
 """
 import csv
+import math
 from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -149,7 +151,7 @@ def tables_md(agg, order):
             cells = []
             for p in POLICIES:
                 v = agg.get((sc, p), {}).get(col, float("nan"))
-                cells.append(fmt.format(v) if v == v else "—")
+                cells.append("—" if math.isnan(v) else fmt.format(v))
             lines.append("| " + sc + " | " + " | ".join(cells) + " |")
     (ROOT / "analysis" / "tables.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

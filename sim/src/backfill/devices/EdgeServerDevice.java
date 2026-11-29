@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 
 import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.core.SimEvent;
-import org.cloudbus.cloudsim.power.PowerHost;
 import org.fog.entities.FogDevice;
 import org.fog.entities.Tuple;
 import org.fog.utils.FogEvents;
