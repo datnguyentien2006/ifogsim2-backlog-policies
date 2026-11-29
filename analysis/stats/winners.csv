@@ -72,10 +72,10 @@ imbalance_dominant,drainMean,rr,,rr > fifo > ratelimit > newfirst,4.89209e-11
 imbalance_dominant,backDelivered,fifo,rr+ratelimit,fifo > rr > ratelimit > newfirst,4.26027e-11
 imbalance_dominant,jainBackfill,rr,fifo+ratelimit,rr > fifo > ratelimit > newfirst,1.23757e-10
 storm,newDelayMean,newfirst,,newfirst > ratelimit > rr > fifo,1.02982e-12
-storm,newDelayP95,newfirst,,newfirst > ratelimit > rr > fifo,1.02982e-12
-storm,backDelayMean,fifo,,fifo > rr > ratelimit > newfirst,1.70052e-12
-storm,backDelayP95,fifo,,fifo > ratelimit > rr > newfirst,2.48551e-11
-storm,backlogPeak,fifo,ratelimit+rr,fifo > ratelimit > rr > newfirst,1.37071e-08
-storm,drainMean,rr,,rr > fifo > ratelimit > newfirst,8.76368e-08
-storm,backDelivered,fifo,,fifo > rr > ratelimit > newfirst,8.76592e-12
-storm,jainBackfill,fifo,rr,fifo > rr > ratelimit > newfirst,3.74303e-10
+storm,newDelayP95,newfirst,,newfirst > rr > ratelimit > fifo,1.08948e-11
+storm,backDelayMean,fifo,,fifo > rr > ratelimit > newfirst,5.87823e-13
+storm,backDelayP95,fifo,,fifo > ratelimit > rr > newfirst,5.87823e-13
+storm,backlogPeak,fifo,rr+ratelimit,fifo > rr > ratelimit > newfirst,5.87823e-13
+storm,drainMean,rr,,rr > fifo > ratelimit > newfirst,5.87823e-13
+storm,backDelivered,fifo,rr+ratelimit,fifo > rr > ratelimit > newfirst,5.87823e-13
+storm,jainBackfill,fifo,rr+ratelimit,fifo > rr > ratelimit > newfirst,5.87823e-13

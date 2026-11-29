@@ -127,14 +127,14 @@ Cells show **mean [t-CI]** over replications; all policy comparisons are paired 
 
 | metric | FIFO | Round-robin | Rate-limit | New-first | Friedman p |
 |---|---|---|---|---|---|
-| fresh-data delay, mean (s, lower is better) | 1.24 [1.10, 1.38] | 0.774 [0.659, 0.888] | 0.573 [0.517, 0.628] | **0.081 [0.079, 0.082]** ✓ | <1e-4 |
-| fresh-data delay, p95 (s, lower is better) | 5.98 [5.30, 6.66] | 4.79 [4.18, 5.40] | 2.64 [2.40, 2.87] | **0.107 [0.106, 0.107]** ✓ | <1e-4 |
-| backfill delay, mean (s, lower is better) | **14.48 [13.22, 15.74]** ✓ | 17.24 [15.45, 19.04] | 18.19 [16.42, 19.96] | 171.7 [162.4, 180.9] | <1e-4 |
-| backfill delay, p95 (s, lower is better) | **34.95 [29.09, 40.81]** ✓ | 41.35 [33.61, 49.10] | 39.26 [32.78, 45.73] | 305.4 [288.5, 322.3] | <1e-4 |
-| backlog peak (units, lower is better) | **13,531 [12,162, 14,900]** | *14,077 [12,406, 15,749]* | *13,851 [12,382, 15,320]* | 75,125 [69,155, 81,095] | <1e-4 |
-| drain time after reconnect, mean (s, lower is better) | 10.18 [9.33, 11.02] | **8.59 [8.01, 9.18]** ✓ | 11.11 [10.07, 12.16] | 149.3 [113.6, 185.0] | <1e-4 |
-| backfill delivered / generated (ratio, higher is better) | **0.969 [0.958, 0.979]** ✓ | 0.962 [0.952, 0.973] | 0.951 [0.938, 0.963] | 0.292 [0.277, 0.308] | <1e-4 |
-| Jain fairness of backfill delivery (index, higher is better) | **0.996 [0.993, 0.998]** | *0.995 [0.992, 0.998]* | 0.994 [0.990, 0.997] | 0.695 [0.632, 0.758] | <1e-4 |
+| fresh-data delay, mean (s, lower is better) | 0.557 [0.522, 0.592] | 0.359 [0.331, 0.387] | 0.317 [0.298, 0.336] | **0.072 [0.071, 0.072]** ✓ | <1e-4 |
+| fresh-data delay, p95 (s, lower is better) | 3.81 [3.58, 4.04] | 1.83 [1.35, 2.30] | 2.08 [1.95, 2.21] | **0.107 [0.106, 0.107]** ✓ | <1e-4 |
+| backfill delay, mean (s, lower is better) | **12.04 [11.82, 12.26]** ✓ | 14.23 [13.95, 14.51] | 14.81 [14.47, 15.14] | 106.8 [102.0, 111.6] | <1e-4 |
+| backfill delay, p95 (s, lower is better) | **20.67 [20.25, 21.09]** ✓ | 21.69 [21.19, 22.18] | 21.08 [20.66, 21.50] | 168.4 [160.7, 176.0] | <1e-4 |
+| backlog peak (units, lower is better) | **8,556 [8,245, 8,867]** | *8,556 [8,245, 8,867]* | *8,556 [8,245, 8,867]* | 13,383 [12,720, 14,046] | <1e-4 |
+| drain time after reconnect, mean (s, lower is better) | 17.45 [16.56, 18.34] | **13.94 [13.07, 14.82]** ✓ | 17.71 [16.81, 18.60] | 148.4 [139.8, 156.9] | <1e-4 |
+| backfill delivered / generated (ratio, higher is better) | **1.000 [1.000, 1.000]** | *1.000 [1.000, 1.000]* | *1.000 [1.000, 1.000]* | 0.729 [0.716, 0.741] | <1e-4 |
+| Jain fairness of backfill delivery (index, higher is better) | **1.000 [1.000, 1.000]** | *1.000 [1.000, 1.000]* | *1.000 [1.000, 1.000]* | 0.906 [0.877, 0.936] | <1e-4 |
 
 ## 2. Best policy per scenario and metric
 
@@ -149,7 +149,7 @@ Cells show **mean [t-CI]** over replications; all policy comparisons are paired 
 | rho1.1 | New-first ✓ | Rate-limit ✓ | FIFO = Rate-limit | Rate-limit ✓ |
 | imbalance_zipf | New-first ✓ | FIFO ✓ | FIFO = Rate-limit = Round-robin | FIFO = Round-robin = Rate-limit |
 | imbalance_dominant | New-first ✓ | FIFO ✓ | FIFO = Rate-limit = Round-robin | FIFO = Round-robin = Rate-limit |
-| storm | New-first ✓ | FIFO ✓ | FIFO = Rate-limit = Round-robin | FIFO ✓ |
+| storm | New-first ✓ | FIFO ✓ | FIFO = Round-robin = Rate-limit | FIFO = Round-robin = Rate-limit |
 
 ## 3. Pairwise comparisons (ratio A/B, paired by seed)
 
@@ -213,12 +213,12 @@ Each entry: A/B − 1, the geometric mean of the per-seed ratios, with its 95% C
 | imbalance_dominant | Round-robin vs Rate-limit | +53.1% [+40.1%, +67.3%] | <1e-4 (<1e-4) | +2.25 | 0.00 |
 | imbalance_dominant | Round-robin vs New-first | +1396.7% [+870.4%, +2208.5%] | <1e-4 (<1e-4) | +2.92 | 0.00 |
 | imbalance_dominant | Rate-limit vs New-first | +877.7% [+584.0%, +1297.5%] | <1e-4 (<1e-4) | +2.99 | 0.00 |
-| storm | FIFO vs Round-robin | +63.9% [+54.8%, +73.7%] | <1e-4 (<1e-4) | +4.02 | 0.00 |
-| storm | FIFO vs Rate-limit | +115.8% [+101.1%, +131.7%] | <1e-4 (<1e-4) | +5.09 | 0.00 |
-| storm | FIFO vs New-first | +1403.2% [+1257.3%, +1564.8%] | <1e-4 (<1e-4) | +12.43 | 0.00 |
-| storm | Round-robin vs Rate-limit | +31.6% [+19.3%, +45.3%] | <1e-4 (<1e-4) | +1.30 | 0.05 |
-| storm | Round-robin vs New-first | +816.9% [+696.9%, +954.9%] | <1e-4 (<1e-4) | +7.40 | 0.00 |
-| storm | Rate-limit vs New-first | +596.5% [+531.7%, +668.0%] | <1e-4 (<1e-4) | +9.30 | 0.00 |
+| storm | FIFO vs Round-robin | +56.1% [+51.8%, +60.5%] | <1e-4 (<1e-4) | +7.44 | 0.00 |
+| storm | FIFO vs Rate-limit | +75.5% [+73.3%, +77.7%] | <1e-4 (<1e-4) | +20.70 | 0.00 |
+| storm | FIFO vs New-first | +670.7% [+622.9%, +721.7%] | <1e-4 (<1e-4) | +14.92 | 0.00 |
+| storm | Round-robin vs Rate-limit | +12.4% [+9.4%, +15.5%] | <1e-4 (<1e-4) | +2.02 | 0.05 |
+| storm | Round-robin vs New-first | +393.8% [+354.6%, +436.3%] | <1e-4 (<1e-4) | +9.04 | 0.00 |
+| storm | Rate-limit vs New-first | +339.2% [+313.2%, +366.7%] | <1e-4 (<1e-4) | +11.38 | 0.00 |
 
 ### backfill delay, mean
 
@@ -278,12 +278,12 @@ Each entry: A/B − 1, the geometric mean of the per-seed ratios, with its 95% C
 | imbalance_dominant | Round-robin vs Rate-limit | -9.4% [-11.5%, -7.2%] | <1e-4 (<1e-4) | -1.96 | 0.95 |
 | imbalance_dominant | Round-robin vs New-first | -88.5% [-90.6%, -86.0%] | <1e-4 (<1e-4) | -5.04 | 1.00 |
 | imbalance_dominant | Rate-limit vs New-first | -87.3% [-89.6%, -84.6%] | <1e-4 (<1e-4) | -4.87 | 1.00 |
-| storm | FIFO vs Round-robin | -15.5% [-17.8%, -13.2%] | <1e-4 (<1e-4) | -2.93 | 1.00 |
-| storm | FIFO vs Rate-limit | -20.1% [-21.8%, -18.4%] | <1e-4 (<1e-4) | -4.96 | 1.00 |
-| storm | FIFO vs New-first | -91.6% [-92.3%, -90.9%] | <1e-4 (<1e-4) | -13.84 | 1.00 |
-| storm | Round-robin vs Rate-limit | -5.4% [-7.5%, -3.3%] | <1e-4 (<1e-4) | -1.17 | 0.90 |
-| storm | Round-robin vs New-first | -90.1% [-91.0%, -89.1%] | <1e-4 (<1e-4) | -11.59 | 1.00 |
-| storm | Rate-limit vs New-first | -89.5% [-90.5%, -88.5%] | <1e-4 (<1e-4) | -11.60 | 1.00 |
+| storm | FIFO vs Round-robin | -15.4% [-15.9%, -14.9%] | <1e-4 (<1e-4) | -12.63 | 1.00 |
+| storm | FIFO vs Rate-limit | -18.7% [-19.5%, -17.9%] | <1e-4 (<1e-4) | -10.20 | 1.00 |
+| storm | FIFO vs New-first | -88.7% [-89.1%, -88.2%] | <1e-4 (<1e-4) | -24.81 | 1.00 |
+| storm | Round-robin vs Rate-limit | -3.9% [-4.6%, -3.1%] | <1e-4 (<1e-4) | -2.46 | 1.00 |
+| storm | Round-robin vs New-first | -86.6% [-87.1%, -86.1%] | <1e-4 (<1e-4) | -23.96 | 1.00 |
+| storm | Rate-limit vs New-first | -86.1% [-86.7%, -85.5%] | <1e-4 (<1e-4) | -22.34 | 1.00 |
 
 ### backlog peak
 
@@ -343,12 +343,12 @@ Each entry: A/B − 1, the geometric mean of the per-seed ratios, with its 95% C
 | imbalance_dominant | Round-robin vs Rate-limit | +2.6% [-0.5%, +5.7%] | 0.2130 (0.0754) | +0.39 | 0.38 |
 | imbalance_dominant | Round-robin vs New-first | -56.6% [-62.7%, -49.4%] | <1e-4 (<1e-4) | -2.56 | 1.00 |
 | imbalance_dominant | Rate-limit vs New-first | -57.7% [-63.7%, -50.6%] | <1e-4 (<1e-4) | -2.60 | 1.00 |
-| storm | FIFO vs Round-robin | -3.0% [-7.2%, +1.5%] | 0.3580 (0.9262) | -0.31 | 0.47 |
-| storm | FIFO vs Rate-limit | -2.0% [-4.2%, +0.3%] | 0.2414 (0.3755) | -0.41 | 0.62 |
-| storm | FIFO vs New-first | -82.2% [-83.7%, -80.5%] | <1e-4 (<1e-4) | -8.86 | 1.00 |
-| storm | Round-robin vs Rate-limit | +1.0% [-1.8%, +3.9%] | 0.4772 (0.9262) | +0.16 | 0.57 |
-| storm | Round-robin vs New-first | -81.6% [-83.3%, -79.7%] | <1e-4 (<1e-4) | -8.19 | 1.00 |
-| storm | Rate-limit vs New-first | -81.8% [-83.4%, -80.1%] | <1e-4 (<1e-4) | -8.84 | 1.00 |
+| storm | FIFO vs Round-robin | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | FIFO vs Rate-limit | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | FIFO vs New-first | -35.9% [-38.4%, -33.3%] | <1e-4 (<1e-4) | -5.29 | 1.00 |
+| storm | Round-robin vs Rate-limit | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | Round-robin vs New-first | -35.9% [-38.4%, -33.3%] | <1e-4 (<1e-4) | -5.29 | 1.00 |
+| storm | Rate-limit vs New-first | -35.9% [-38.4%, -33.3%] | <1e-4 (<1e-4) | -5.29 | 1.00 |
 
 ### backfill delivered / generated
 
@@ -408,12 +408,12 @@ Each entry: A/B − 1, the geometric mean of the per-seed ratios, with its 95% C
 | imbalance_dominant | Round-robin vs Rate-limit | +1.3% [-0.1%, +2.6%] | 0.1243 (0.0554) | +0.44 | 0.60 |
 | imbalance_dominant | Round-robin vs New-first | +119.2% [+90.3%, +152.5%] | <1e-4 (<1e-4) | +2.60 | 1.00 |
 | imbalance_dominant | Rate-limit vs New-first | +116.5% [+88.8%, +148.2%] | <1e-4 (<1e-4) | +2.65 | 1.00 |
-| storm | FIFO vs Round-robin | +0.7% [+0.2%, +1.2%] | 0.0068 (0.0013) | +0.68 | 0.88 |
-| storm | FIFO vs Rate-limit | +1.9% [+1.1%, +2.7%] | 0.0002 (0.0013) | +1.16 | 0.90 |
-| storm | FIFO vs New-first | +233.3% [+214.6%, +253.1%] | <1e-4 (<1e-4) | +9.75 | 1.00 |
-| storm | Round-robin vs Rate-limit | +1.2% [+0.6%, +1.8%] | 0.0016 (0.0013) | +0.89 | 0.88 |
-| storm | Round-robin vs New-first | +231.0% [+212.6%, +250.5%] | <1e-4 (<1e-4) | +9.79 | 1.00 |
-| storm | Rate-limit vs New-first | +227.1% [+209.4%, +245.8%] | <1e-4 (<1e-4) | +9.98 | 1.00 |
+| storm | FIFO vs Round-robin | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | FIFO vs Rate-limit | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | FIFO vs New-first | +37.3% [+35.0%, +39.7%] | <1e-4 (<1e-4) | +8.71 | 1.00 |
+| storm | Round-robin vs Rate-limit | +0.0% [+0.0%, +0.0%] | 1.0000 (1.0000) | +0.00 | 0.50 |
+| storm | Round-robin vs New-first | +37.3% [+35.0%, +39.7%] | <1e-4 (<1e-4) | +8.71 | 1.00 |
+| storm | Rate-limit vs New-first | +37.3% [+35.0%, +39.7%] | <1e-4 (<1e-4) | +8.71 | 1.00 |
 
 ## 4. Sensitivity along the sweeps (paired ratio between consecutive levels)
 
@@ -468,7 +468,7 @@ Largest relative CI half-width of a cell mean over the four policies, and the re
 | rho1.1 | ±45.1% (n₅=1,576, n₁₀=435) | ±23.9% (n₅=444, n₁₀=124) | ±10.1% (n₅=82, n₁₀=25) | ±12.1% (n₅=115, n₁₀=34) |
 | imbalance_zipf | ±35.8% (n₅=993, n₁₀=275) | ±43.1% (n₅=1,443, n₁₀=398) | ±34.4% (n₅=916, n₁₀=253) | ±12.3% (n₅=120, n₁₀=35) |
 | imbalance_dominant | ±56.5% (n₅=2,472, n₁₀=680) | ±25.1% (n₅=489, n₁₀=136) | ±24.1% (n₅=454, n₁₀=127) | ±15.9% (n₅=199, n₁₀=57) |
-| storm | ±14.8% (n₅=173, n₁₀=50) | ±10.4% (n₅=87, n₁₀=26) | ±11.9% (n₅=112, n₁₀=33) | ±5.3% (n₅=25, n₁₀=9) |
+| storm | ±7.7% (n₅=49, n₁₀=16) | ±4.5% (n₅=19, n₁₀=7) | ±5.0% (n₅=22, n₁₀=8) | ±1.7% (n₅=5, n₁₀=3) |
 
 ### 5.2 Policy comparisons
 
@@ -485,12 +485,12 @@ Relative half-width of the 95% CI of a ratio A/B over the 6 pairs: median, worst
 | rho1.1 | ±22.5% · worst ±40.7% (n₁₀=228) | ±15.1% · worst ±20.1% (n₁₀=68) | ±4.0% · worst ±6.9% (n₁₀=12) | ±6.8% · worst ±12.7% (n₁₀=30) |
 | imbalance_zipf | ±16.6% · worst ±29.3% (n₁₀=131) | ±11.7% · worst ±22.7% (n₁₀=84) | ±9.7% · worst ±17.1% (n₁₀=51) | ±6.5% · worst ±11.9% (n₁₀=27) |
 | imbalance_dominant | ±27.8% · worst ±54.2% (n₁₀=365) | ±12.8% · worst ±22.3% (n₁₀=81) | ±10.1% · worst ±16.7% (n₁₀=49) | ±8.2% · worst ±15.5% (n₁₀=43) |
-| storm | ±10.3% · worst ±15.1% (n₁₀=41) | ±5.7% · worst ±9.8% (n₁₀=20) | ±7.0% · worst ±10.2% (n₁₀=21) | ±3.2% · worst ±5.9% (n₁₀=9) |
+| storm | ±4.6% · worst ±8.6% (n₁₀=16) | ±2.5% · worst ±4.2% (n₁₀=6) | ±2.0% · worst ±4.0% (n₁₀=6) | ±0.9% · worst ±1.7% (n₁₀=3) |
 
 ## 6. Assumption checks and common random numbers
 
-* Shapiro–Wilk on the paired log-ratios: normality is rejected at α = 0.05 in 238 of 480 comparisons; for those, read the Wilcoxon result next to the t-test, and the BCa bootstrap CI (`analysis/stats/cells.csv`) next to the t-CI of a cell.
-* Paired t-test and Wilcoxon disagree on significance (Holm) in 17 of 480 comparisons: N10/newDelayP95/rr-newfirst, N10/backDelayMean/rr-ratelimit, N16/backDelayMean/fifo-rr, N16/backDelayMean/rr-ratelimit, N16/backlogPeak/rr-ratelimit, N16/backDelivered/fifo-rr, N16/backDelivered/fifo-ratelimit, N16/jainBackfill/fifo-rr, N16/jainBackfill/fifo-ratelimit, rho0.4/newDelayMean/ratelimit-newfirst, rho0.9/backDelivered/fifo-rr, rho1.1/drainMean/fifo-newfirst ….
-* Variance reduction from common random numbers, (Var log A + Var log B) / Var log(A/B): median 2.6×, interquartile range 1.2–24.7× over 480 comparisons — the paired design needs that many times fewer replications than independent sampling for the same precision.
-* Significant pairwise differences: 378 of 480 (Holm within each scenario × metric family); 384 of 480 with Benjamini–Hochberg FDR control across all comparisons.
+* Shapiro–Wilk on the paired log-ratios: normality is rejected at α = 0.05 in 237 of 471 comparisons; for those, read the Wilcoxon result next to the t-test, and the BCa bootstrap CI (`analysis/stats/cells.csv`) next to the t-CI of a cell.
+* Paired t-test and Wilcoxon disagree on significance (Holm) in 16 of 480 comparisons: N10/newDelayP95/rr-newfirst, N10/backDelayMean/rr-ratelimit, N16/backDelayMean/fifo-rr, N16/backDelayMean/rr-ratelimit, N16/backlogPeak/rr-ratelimit, N16/backDelivered/fifo-rr, N16/backDelivered/fifo-ratelimit, N16/jainBackfill/fifo-rr, N16/jainBackfill/fifo-ratelimit, rho0.4/newDelayMean/ratelimit-newfirst, rho0.9/backDelivered/fifo-rr, rho1.1/drainMean/fifo-newfirst ….
+* Variance reduction from common random numbers, (Var log A + Var log B) / Var log(A/B): median 2.5×, interquartile range 1.1–24.1× over 471 comparisons — the paired design needs that many times fewer replications than independent sampling for the same precision.
+* Significant pairwise differences: 375 of 480 (Holm within each scenario × metric family); 377 of 480 with Benjamini–Hochberg FDR control across all comparisons.
 

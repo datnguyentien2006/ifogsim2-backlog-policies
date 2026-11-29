@@ -72,10 +72,10 @@ imbalance_dominant,drainMean,18,51,4.89209e-11,0.944444
 imbalance_dominant,backDelivered,20,51.2819,4.26027e-11,0.854698
 imbalance_dominant,jainBackfill,20,49.1074,1.23757e-10,0.818456
 storm,newDelayMean,20,58.86,1.02982e-12,0.981
-storm,newDelayP95,20,58.86,1.02982e-12,0.981
-storm,backDelayMean,20,57.84,1.70052e-12,0.964
-storm,backDelayP95,20,52.38,2.48551e-11,0.873
-storm,backlogPeak,20,39.4839,1.37071e-08,0.658065
-storm,drainMean,13,35.6769,8.76368e-08,0.914793
-storm,backDelivered,20,54.5027,8.76592e-12,0.908378
-storm,jainBackfill,20,46.8486,3.74303e-10,0.780811
+storm,newDelayP95,20,54.06,1.08948e-11,0.901
+storm,backDelayMean,20,60,5.87823e-13,1
+storm,backDelayP95,20,60,5.87823e-13,1
+storm,backlogPeak,20,60,5.87823e-13,1
+storm,drainMean,20,60,5.87823e-13,1
+storm,backDelivered,20,60,5.87823e-13,1
+storm,jainBackfill,20,60,5.87823e-13,1
