@@ -9,7 +9,7 @@ Run it with the project driver, or directly:
 ```powershell
 .\sim\run.ps1 test                  # default mode (A + B on base + C), ~1 min
 java backfill.run.SelfTest fast     # part A only, < 1 s
-java backfill.run.SelfTest full     # default + B on storm / overload / dominant scenarios
+java backfill.run.SelfTest full     # default + B on storm / storm + scattered / overload / dominant scenarios
 ```
 
 Exit code `0` = all hard checks passed; `1` = failure (the run stops at the first failing
@@ -39,7 +39,8 @@ Feeds hand-made and random queue states straight into every policy registered in
 ## Part B — end-to-end invariants (real iFogSim2 runs)
 
 Runs all four policies on the same scenario + seed (default mode: a shortened base case,
-N=4, 90 s window, seed 5; `full` adds storm, ρ=1.1 and DOMINANT cases) and checks:
+N=4, 90 s window, seed 5; `full` adds storm, storm + scattered (`cohortStormsOnly = false`),
+ρ=1.1 and DOMINANT cases) and checks:
 
 | # | invariant | what it catches |
 |---|-----------|-----------------|

@@ -35,7 +35,8 @@ import backfill.util.SpellDistribution;
  *       storm picks it, so the regime is exactly storms-only, one chain per edge. Setting the flag
  *       to false mixes the storm with scattered drops: a reconnected member waits
  *       {@link SimParams#cohortScatterDelay} seconds (default 90 s) and then resumes its own
- *       per-edge SCATTERED clock.</li>
+ *       per-edge SCATTERED clock. A storm cancels the member's pending scattered move, so every
+ *       edge keeps exactly one outage chain in both sub-modes.</li>
  * </ul>
  *
  * <p>Exponential and log-normal are the defaults: {@link SimParams#upSpellDist} and
@@ -44,8 +45,10 @@ import backfill.util.SpellDistribution;
  */
 public class OutageController extends SimEntity {
 
-    /** Payload: which edge moves to which state next. */
-    public record OutageMove(int edgeIndex, boolean toDown) { }
+    /** Payload: which edge moves to which state next. {@code epoch} is the edge's chain epoch when
+     *  the move was scheduled: a storm starts a new epoch, so a move scheduled before the storm is
+     *  stale and ignored (one outage chain per edge, as the web engine does). */
+    public record OutageMove(int edgeIndex, boolean toDown, int epoch) { }
 
     /** Fail-fast cap on handled link moves: a count this high almost always means a time-unit mistake. */
     static final int MAX_MOVES = 1_000_000;
@@ -56,6 +59,10 @@ public class OutageController extends SimEntity {
     /** COHORT + !cohortStormsOnly: which edges were last taken down by a storm (so their first
      *  reconnection waits {@link SimParams#cohortScatterDelay} before resuming scattered drops). */
     private final boolean[] stormDown;
+    /** Per-edge chain epoch, bumped when a storm takes the edge down (see {@link OutageMove}). */
+    private final int[] epoch;
+    /** Link state as this controller last set it (the device applies it one DES step later). */
+    private final boolean[] down;
     private long moveCount = 0;
 
     public OutageController(String name, SimParams params, List<EdgeServerDevice> edges) {
@@ -64,6 +71,8 @@ public class OutageController extends SimEntity {
         this.edges = edges;
         this.rng = new Random(params.seed * 8191L + 101);
         this.stormDown = new boolean[params.numEdges];
+        this.epoch = new int[params.numEdges];
+        this.down = new boolean[params.numEdges];
     }
 
     /** Validates the arguments before SimEntity registers the entity with CloudSim. */
@@ -108,7 +117,8 @@ public class OutageController extends SimEntity {
     public void startEntity() {
         if (p.outageMode == SimParams.OutageMode.SCATTERED) {
             for (EdgeServerDevice dev : edges) {
-                schedule(getId(), drawUpSpell(dev.edgeIndex), BackfillEvents.OUTAGE_MOVE, new OutageMove(dev.edgeIndex, true));
+                schedule(getId(), drawUpSpell(dev.edgeIndex), BackfillEvents.OUTAGE_MOVE,
+                        new OutageMove(dev.edgeIndex, true, epoch[dev.edgeIndex]));
             }
         } else {
             schedule(getId(), p.cohortPeriod, BackfillEvents.STORM_MOVE, null);
@@ -134,23 +144,29 @@ public class OutageController extends SimEntity {
     // ------------------------------------------------------------------ state machine
 
     private void handleMove(OutageMove move) {
+        int idx = move.edgeIndex();
+        if (move.epoch() != epoch[idx]) return;   // stale: a storm has taken over this edge's chain
         if (++moveCount > MAX_MOVES)
             throw new IllegalStateException("OutageController: more than " + MAX_MOVES
                     + " link moves; check that rates are per second and durations in seconds");
-        EdgeServerDevice dev = edges.get(move.edgeIndex());
+        if (move.toDown() == down[idx])
+            throw new IllegalStateException("OutageController: edge " + idx + " is already "
+                    + (down[idx] ? "down" : "up") + ": two outage chains on one edge");
+        down[idx] = move.toDown();
+        EdgeServerDevice dev = edges.get(idx);
         if (move.toDown()) {
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_DOWN);
-            send(getId(), drawDownSpell(move.edgeIndex()), BackfillEvents.OUTAGE_MOVE, new OutageMove(move.edgeIndex(), false));
+            send(getId(), drawDownSpell(idx), BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, false, epoch[idx]));
         } else {
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_UP);
             // COHORT + cohortStormsOnly: a reconnected storm member stays up until a later storm.
             if (p.outageMode == SimParams.OutageMode.SCATTERED || !p.cohortStormsOnly) {
-                boolean wasStorm = stormDown[move.edgeIndex()];
-                stormDown[move.edgeIndex()] = false;
+                boolean wasStorm = stormDown[idx];
+                stormDown[idx] = false;
                 double upWait = (p.outageMode == SimParams.OutageMode.COHORT && wasStorm)
                         ? p.cohortScatterDelay            // calm spell after a storm, then scattered resumes
-                        : drawUpSpell(move.edgeIndex());  // normal per-edge scattered clock
-                send(getId(), upWait, BackfillEvents.OUTAGE_MOVE, new OutageMove(move.edgeIndex(), true));
+                        : drawUpSpell(idx);               // normal per-edge scattered clock
+                send(getId(), upWait, BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, true, epoch[idx]));
             }
         }
     }
@@ -171,9 +187,11 @@ public class OutageController extends SimEntity {
             int idx = candidates.get(k);
             EdgeServerDevice dev = edges.get(idx);
             stormDown[idx] = true;
+            down[idx] = true;
+            epoch[idx]++;   // cancels the member's pending scattered move: the storm owns its chain now
             send(dev.getId(), CloudSim.getMinTimeBetweenEvents(), BackfillEvents.LINK_DOWN);
             // Same mean, small cv => the storm's members reconnect within a short window.
-            send(getId(), drawDownSpellCohort(), BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, false));
+            send(getId(), drawDownSpellCohort(), BackfillEvents.OUTAGE_MOVE, new OutageMove(idx, false, epoch[idx]));
         }
         schedule(getId(), p.cohortPeriod, BackfillEvents.STORM_MOVE, null);
     }
