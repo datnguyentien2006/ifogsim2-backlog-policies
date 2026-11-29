@@ -42,10 +42,11 @@ than what the policy grants.
 ## 4. Transmission mechanics
 
 * The center's capacity is honored with a **token bucket**: the scheduler receives
-  `⌊C·ΔT⌋` tokens per decision tick, `ΔT = 0.1 s` ⇒ 120 tokens/tick at C=1200 u/s.
+  `round(C·ΔT)` tokens per decision tick (at least 1), `ΔT = 0.1 s` ⇒ 120 tokens/tick at C=1200 u/s.
 * All egress is executed by the scheduler: an edge's `sendUp()` **only buffers**. The
-  scheduler calls the active *policy* with a set of IMMUTABLE queue views
-  (`head-of-line generation times + counts + link state`) of all edges, and the policy
+  scheduler calls the active *policy* with a set of read-only queue views
+  (`head-of-line generation times + counts + link state`) of all edges — live views: a grant
+  pops its units at once, so the next read shows the new head — and the policy
   decides which edge sends what (`tagging new`/`backfill`). The framework then executes
   exactly those grants through iFogSim2's native North-pipe transmission (0.2 ms/tuple at
   5 Mb/s + 10 ms latency, RELEASE events reuse upstream `updateNorthTupleQueue` chain).
@@ -73,7 +74,7 @@ to all four policies (fairness requirement).
 
 ## 6. Policies
 
-Each policy gets `tokens` (⌊C·ΔT⌋) + queue views + its immutable knobs and decides:
+Each policy gets `tokens` (round(C·ΔT)) + queue views + its immutable knobs and decides:
 
 | key         | name                     | semantics |
 |-------------|--------------------------|-----------|

@@ -310,15 +310,19 @@ Mở thư mục `analysis\figures\` — 10 ảnh `.png` (delay, backlog, drain, 
 - **Tải cân bằng (base):** 3 policy phục vụ gần nhau; **FIFO xả backlog nhanh nhất**; `rr`/`ratelimit`
   **giảm ~½ độ trễ fresh** (đổi lại backlog trễ hơn ~13–16%); `newfirst` giữ fresh ~phẳng nhưng
   **không bao giờ drain hết** (~40% backlog được gửi).
-- **Quét N (4/10/16):** mọi policy cải thiện khi N tăng; tại N=16 `rr` gần như hành xử như `fifo`.
-- **Tải nặng (ρ=1.1):** **`ratelimit` thắng rõ** — vừa backfill delay thấp nhất (25.7 s vs FIFO 35.0,
-  RR 53.7), vừa **gửi nhiều backlog nhất** (119.9k). `rr` là lựa chọn sai khi quá tải (drain 108 s).
+- **Quét N (4/10/16):** khi N tăng, đỉnh backlog nhỏ đi và drain nhanh hơn (FIFO 9.5 → 4.6 → 3.1 s),
+  nhưng backfill delay **không** giảm (FIFO 13.7 → 18.0 → 19.7 s) vì phần lớn độ trễ là thời gian chờ
+  lúc mất kết nối; tại N=16 `rr` gần như hành xử như `fifo`.
+- **Tải nặng (ρ=1.1):** **`ratelimit` thắng về backlog** — backfill delay thấp nhất (25.7 s vs FIFO 35.0,
+  RR 53.7) và **gửi nhiều backlog nhất** (119.9k), nhưng đổi lại **fresh delay tệ nhất** trong 3 policy
+  phục vụ (30.7 s vs FIFO 28.9, RR 22.9; cả 5/5 seed). Ở ρ=0.9 FIFO vẫn hơn về backfill (19.3 vs 23.0 s).
+  `rr` là lựa chọn sai cho backlog khi quá tải (drain 108 s).
 - **Chênh lệch tồn đọng (ZIPF/DOMINANT):** sau khi sửa lỗi kế toán budget, "RR sụp đổ" cũ **biến mất**;
   RR chỉ còn chậm hơn ~13% backfill delay — "lỗi cấu trúc" thực ra là **lỗi tham số** (tái dùng token).
 - **Bão (COHORT, storms-only):** cả 3 policy phục vụ **xả hết** backlog (`leftBack=0`); **FIFO có backfill
-  delay thấp nhất** (12.1 s); `rr`/`ratelimit` đổi ~2 s backlog lấy fresh tốt hơn ~1.8×; `newfirst` gửi 74%.
+  delay thấp nhất** (12.1 s); `rr`/`ratelimit` đổi 2–3 s backlog lấy fresh tốt hơn 1.5–1.7×; `newfirst` gửi 74%.
 - **Công bằng (Jain, §5.3):** 3 policy phục vụ **phẳng 0.95–1.00** mọi regime; **`newfirst` là bộ phân biệt**
-  (min **0.699** tại N16, tối đa 0.901 tại ρ=0.4). ⟹ với backfill, **công bằng về *độ trễ*** mới là trục
+  (min **0.699** tại N16, tối đa 0.940 ở storm). ⟹ với backfill, **công bằng về *độ trễ*** mới là trục
   phân biệt, không phải công bằng thông lượng.
 
 > **Khái niệm — vì sao Jain "phẳng" ở 3 policy phục vụ?** Khi backlog không bị cắt bởi đuôi cửa sổ chạy,

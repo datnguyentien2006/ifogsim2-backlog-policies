@@ -23,7 +23,8 @@ import backfill.policy.SchedulingPolicy;
  * The scheduling controller of the backfill framework. Once per decision tick:
  *
  * <ol>
- *   <li>build one immutable {@link EdgeQueueView} per edge (identical input for every policy);</li>
+ *   <li>build one read-only {@link EdgeQueueView} per edge (identical input for every policy; the
+ *       views are live, so a grant shows up in them at once);</li>
  *   <li>call the active policy's {@code allocate(...)}; the policy decides which unit counts go
  *       out (new vs. accumulated, and across edges);</li>
  *   <li>execute exactly those decisions: pop the units, hand them to the edge devices as

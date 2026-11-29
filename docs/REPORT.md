@@ -26,9 +26,10 @@ outage timelines, same seeds, same token budget).
 ## 2. Framework design (why the comparison is fair)
 
 * **Separation of policy and mechanism.** All egress funnels through the scheduler; an edge's
-  transmission is *only ever* triggered by a grant a policy decided. Policies see immutable
-  per-tick queue views and return allocations; the scheduler executes them verbatim (it even
-  validates that a grant never exceeds what was reported).
+  transmission is *only ever* triggered by a grant a policy decided. Policies see read-only
+  per-tick queue views (live: a grant is executed at once, so a view always shows the current
+  queue head) and return allocations; the scheduler executes them verbatim (it even validates
+  that a grant never exceeds what was reported).
 * **Identical inputs.** Arrival processes are seeded per `(seed, edge)`; outages are seeded
   separately from arrivals. Given the same scenario and seed, all four policies replay the
   exact same generation and outage timelines. This is asserted continuously by
@@ -54,8 +55,8 @@ Model details: [`MODEL.md`](MODEL.md). Extension guide: [`ADD_POLICY.md`](ADD_PO
 
 * Scenario grid = base (`N=6, ρ=0.7, EVEN, SCATTERED outages`) plus one-factor sweeps
   `N ∈ {4,10,16}`, `ρ ∈ {0.4,0.9,1.1}`, backlog imbalance `ZIPF` / `DOMINANT`, and a
-  **storm** regime (`COHORT` outages: every 120 s half of the currently connected edges drop
-  simultaneously and reconnect within a few-seconds window — 15 link-loss events per 600 s run
+  **storm** regime (`COHORT` outages: every 120 s half of the edges (3 of the 6, drawn among the
+  connected ones) drop simultaneously and reconnect within a few-seconds window — 15 link-loss events per 600 s run
   (five storms × three edges), each reconnect bringing a backlog that must be drained. The
   storm regime is **storms-only** (`cohortStormsOnly = true`): a reconnected edge stays up until
   a later storm picks it, so the regime is exactly "many edges reconnect together", one outage
@@ -63,7 +64,9 @@ Model details: [`MODEL.md`](MODEL.md). Extension guide: [`ADD_POLICY.md`](ADD_PO
   In the `SCATTERED` regime every edge has its own drop probability and mean outage duration:
   both ramp linearly around the fleet means (0.01/s, 20 s) — edge 0 drops most and recovers
   fastest, edge N−1 least and slowest (`outageRateSpread = 0.5`, `outageDownSpread = 0.3`),
-  so heterogeneous link quality is part of the workload.
+  so heterogeneous link quality is part of the workload. Both fleet means stay exact, but the
+  ramps run in opposite directions (the edges that drop most recover fastest), so the
+  expected fleet downtime is 6.2 % lower than with identical edges (N = 6).
 * 5 seeds per (scenario, policy) → 200 runs; every metric below is the mean over seeds.
 * Measured dimensions (the three requested): **fresh-data latency**, **backfill latency**,
   **backlog dynamics** (peak, area, drain time), plus delivered counts and per-edge fairness.
@@ -93,7 +96,7 @@ were regenerated, every other scenario's numbers are unchanged.*
 | fresh-data delay, mean (s) | 0.90 | 0.49 | **0.44** | **0.07** |
 | backfill delay, mean (s) | **17.9** | 20.2 | 20.7 | 165.0 |
 | backfill delay, p95 (s) | 44.7 | 47.4 | 48.6 | 315.0 |
-| backlog peak (units) | **16.3k** | 16.2k | 16.3k | 52.9k |
+| backlog peak (units) | 16.3k | **16.2k** | 16.3k | 52.9k |
 | mean drain after reconnect (s) | 7.8 | **7.1** | 8.3 | 91.4 |
 | delivered backfill (units) | 76.6k | 76.6k | 76.6k | 34.7k |
 
@@ -111,35 +114,44 @@ cutoff; q = 6 units/tick is simply too small).
 
 ### 5.2 Regime sweeps
 
-**Scaling the number of edges (N = 4/10/16, ρ = 0.7).** FIFO, rate-limit *and* (now-fixed)
-round-robin all improve monotonically with N: per-edge generation shrinks with 1/N, so each
-outage accumulates less backlog (backlog peak 11.9k → 11.0k → 8.6k; FIFO drain mean
-9.5 → 4.6 → 3.1 s; RR 9.0 → 4.0 → 2.7 s). With per-edge backlog fitting each edge's turn
+**Scaling the number of edges (N = 4/10/16, ρ = 0.7).** For FIFO, rate-limit *and*
+(now-fixed) round-robin the backlog dynamics improve with N: per-edge generation shrinks with
+1/N, so each outage accumulates less backlog (backlog peak 11.9k → 11.0k → 8.6k) and drains
+faster (FIFO drain mean 9.5 → 4.6 → 3.1 s; RR 9.0 → 4.0 → 2.7 s). Backfill *delay* does not
+fall with N (FIFO 13.7 → 18.0 → 19.7 s): most of a backlog unit's delay is the time it waits
+while its link is down, and the drain that N shortens is only a few seconds of it.
+With per-edge backlog fitting each edge's turn
 share, RR's per-tick turn stops binding and it behaves essentially like FIFO — its fresh-data
 delay at N=16 is 0.15 s, the lowest of the serving policies. New-first is essentially
 insensitive to N (its quota decides everything).
 
 **Workload vs. center capacity (ρ = 0.4 / 0.7 / 0.9 / 1.1).**
 Under light load (ρ=0.4) even newfirst recovers partially (backfill mean 100 s, Jain 0.90 —
-its highest); the regime is not stressful. At ρ=0.9 the queues begin to saturate: RR's
+its highest across the load levels); the regime is not stressful. At ρ=0.9 the queues begin to saturate: RR's
 per-turn cap starts to bite (27.2 s backfill mean, 63.5 s p95, vs FIFO 19.3/46.3), though its
-drains still complete sooner (23.5 s vs FIFO 28.9 s). At **ρ=1.1 the center is permanently
+drains still complete sooner (23.5 s vs FIFO 28.9 s). FIFO keeps the lowest backfill delay at
+ρ=0.9 (19.3 s vs rate-limit 23.0 s, in 5/5 seeds) and delivers at least as much backfill as
+rate-limit in every seed. At **ρ=1.1 the center is permanently
 overloaded** and the ranking inverts:
 
 | ρ=1.1 | FIFO | Round-robin | Rate-limit | New-first |
 |---|---|---|---|---|
+| fresh-data delay mean (s) | 28.9 | **22.9** | 30.7 | **3.75** |
 | backfill delay mean (s) | 35.0 | 53.7 | **25.7** | 210.4 |
 | backlog peak (units) | 77.3k | 78.6k | 77.3k | 106.5k |
 | delivered backfill (units) | 116.6k | 109.8k | **119.9k** | 35.0k |
 
-Rate-limit becomes the best backfill server *and* keeps its fresh-data reservation, and
-delivers the most backfill. This is the strongest practical result of the
-study: **fixed-rate reservation pays off exactly when the system is closest to or beyond
-saturation** — the classic controller-stability trade-off of schedulable-capacity knobs.
-Round-robin is the clear loser here: with every edge deep in backlog, each edge must wait for
-its slower turns, so individual drains stretch out (drain mean 108 s, max 198 s, vs 30 s
-for FIFO/rate-limit) even though RR's *aggregate* throughput stays close to FIFO's
-(109.8k vs 116.6k).
+Rate-limit becomes the best backfill server and delivers the most backfill (both in 5/5
+seeds), but it pays in fresh data: while the backlog holds the reserved rate R, fresh data
+only gets the residual capacity, so rate-limit's fresh-data delay is the worst of the serving
+policies (30.7 s vs FIFO 28.9 s and RR 22.9 s, in 5/5 seeds). This is the strongest practical
+result of the study: **fixed-rate reservation pays off for the backlog once the system is
+beyond saturation** (at ρ=0.9 FIFO is still ahead), at the price of fresh-data latency.
+Round-robin is the clear loser for the backlog here: with every edge deep in backlog, each
+edge must wait for its slower turns, so individual drains stretch out (drain mean 108 s, max
+198 s, vs 30 s for FIFO/rate-limit) even though RR's *aggregate* throughput stays close to
+FIFO's (109.8k vs 116.6k); its even shares do give fresh data the lowest delay of the
+serving policies (22.9 s).
 
 **Backlog imbalance (ZIPF, DOMINANT).** This is where the framework's history is most
 instructive. The first experiment round reported a dramatic "round-robin collapses under
@@ -194,7 +206,7 @@ are excluded, starved edges count with ratio 0).*
 | Jain index (mean over seeds) | min across scenarios | max across scenarios |
 |---|---|---|
 | FIFO / RR / rate-limit | 0.949 | 1.00 |
-| new-first | 0.699 (N16) | 0.901 (ρ=0.4) |
+| new-first | 0.699 (N16) | 0.940 (storm) |
 
 Two findings. First, **the index discriminates newfirst very clearly**: its minimum is at
 N16 (0.699 — some edges receive almost no backfill all run), and it degrades under overload
@@ -220,13 +232,16 @@ discriminating dimension among serving policies.
 1. **There is no universally best policy; the right choice tracks the bottleneck regime.**
    * Balanced load, outages scattered — **FIFO** has the lowest backlog latency; **RR and
      rate-limit both halve fresh-data latency** for a +13–16 % backlog-delay premium.
-   * Overload / saturation (ρ ≥ 0.9) — **rate-limit** dominates: lowest backfill latency
-     *and* highest backfill throughput, with bounded center headroom; **round-robin is
-     the wrong choice here** (stretched per-edge turns → 108 s mean drains) even though
-     its own budget use is now correct.
+   * Overload (ρ = 1.1) — **rate-limit** has the lowest backfill latency *and* the highest
+     backfill throughput (5/5 seeds), but the worst fresh-data latency of the serving
+     policies (30.7 s vs 28.9 / 22.9 s): pick it when draining the backlog matters more
+     than fresh data. At ρ = 0.9 FIFO is still ahead on backfill (19.3 s vs 23.0 s, 5/5
+     seeds). **Round-robin is the wrong choice for the backlog under saturation**
+     (stretched per-edge turns → 108 s mean drains at ρ = 1.1) even though its own budget
+     use is now correct.
    * Simultaneous reconnection storms (`COHORT`) — with the storms-only model every serving
      policy drains the burst completely (`leftBack = 0`), so **FIFO has the lowest backlog
-     latency** (12.1 s) and **rate-limit/RR trade ~2 s of backlog latency for ~1.8× better
+     latency** (12.1 s) and **rate-limit/RR trade 2–3 s of backlog latency for 1.5–1.7× better
      fresh-data latency** (0.32 / 0.38 s vs 0.56 s). With no standing overload this regime
      rewards the simplest policy, not the fixed-rate reservation.
    * Fresh-data latency is mission-critical — **new-first** gives a ~12× improvement at a
@@ -239,18 +254,24 @@ discriminating dimension among serving policies.
    mean). After making grant accounting report *actually consumed* units and redistributing
    the rest, RR tracks the other serving policies at every load level; its genuine residual
    costs are the ρ0.9–1.1 turn-cap stretching (108 s mean drains at ρ=1.1) and a consistently
-   worse backfill delay (+7–18 % vs FIFO in every balanced regime, +41–53 % at ρ0.9–1.1).
+   worse backfill delay (+2.5–17 % vs FIFO in the other eight regimes, smallest at ρ=0.4, and
+   +41–53 % at ρ0.9–1.1).
    Fair-comparison frameworks should enforce conservation *of the budget*, not only of the
    data.
-3. **Bounded rates beat reactive fairness.** The fixed-R reservation behaves like a control
-   knob: below the spare capacity it is invisible; at/beyond saturation it becomes the only
-   policy that simultaneously protects fresh data and maximizes backlog throughput.
+3. **A bounded backfill rate is a control knob with a price.** Below saturation the fixed-R
+   reservation keeps fresh data fast (rate-limit has the lowest fresh-data delay of the
+   serving policies at base, under ZIPF/DOMINANT and in the storm regime) for a backlog
+   premium (+16 % backfill delay vs FIFO at base, up to +28 % under DOMINANT). Beyond
+   saturation (ρ = 1.1) it becomes the best backlog server (lowest backfill delay, most
+   backfill delivered), but fresh data then gets only the residual capacity and its delay is
+   the worst of the serving policies. Under overload no policy protects fresh data and
+   maximizes backlog throughput at the same time.
 4. **Quota-based starvation is real — in delay *and* in fairness.** With q = 5 % of C,
    new-first falls well short of draining the generated backfill inside the horizon whenever the
    center is loaded (26 % at ρ=1.1, 31 % at ρ=0.9, and 42–46 % under the N sweeps); under milder
    loads it recovers more (41–42 % under ZIPF/DOMINANT, 64 % at ρ=0.4), and in the storms-only
    regime it reaches 74 % because the outage load is lightest there — it is the only policy whose
-   per-edge completion ratios visibly diverge (Jain 0.70–0.90, §5.3) — quotas must scale with the
+   per-edge completion ratios visibly diverge (Jain 0.70–0.94, §5.3) — quotas must scale with the
    expected outage-induced backlog (e.g. q ≥ backlog/(C·drain-window)).
 
 ## 7. Web visual demonstration
