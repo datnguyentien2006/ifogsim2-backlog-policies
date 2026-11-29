@@ -140,8 +140,8 @@ sách còn lại theo quy tắc này.
   độ trễ bù của nó phải đọc kèm `backDelivered`.
 * `drainMean` không xác định khi một lần chạy không có lần xả nào; lần chạy đó bị loại khỏi ô
   tương ứng và khỏi các so sánh ghép cặp liên quan.
-* Kịch bản `storm` (COHORT) dùng hành vi đã publish: edge sau storm vẫn rơi lẻ (xem
-  [`MODEL.md`](MODEL.md) §5).
+* Kịch bản `storm` (COHORT) là storms-only (`cohortStormsOnly = true`): edge chỉ rơi khi bị storm
+  chọn (xem [`MODEL.md`](MODEL.md) §5).
 
 ## 8. Tái lập
 

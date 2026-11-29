@@ -19,7 +19,7 @@ giữa độ trễ của dữ liệu mới và tốc độ xả tồn đọng.
 ## 2. Mô hình mô phỏng (tóm tắt [`MODEL.md`](MODEL.md))
 
 * **Topology**: N máy chủ biên nối tới một trung tâm duy nhất. 1 đơn vị dữ liệu = 1 tuple của
-  iFogSim2. Trung tâm nhận tối đa `C = 1200` đơn vị/s, cấp phát dưới dạng `⌊C·ΔT⌋ = 120` token
+  iFogSim2. Trung tâm nhận tối đa `C = 1200` đơn vị/s, cấp phát dưới dạng `round(C·ΔT) = 120` token
   mỗi chu kỳ quyết định `ΔT = 0.1 s`.
 * **Tải**: biên i sinh dữ liệu theo quá trình Poisson với tốc độ `λ_i`, tổng `Σλ_i = ρ·C`.
   Phân bổ giữa các biên: đều (EVEN), Zipf, hoặc một biên chiếm 60% (DOMINANT).
@@ -31,8 +31,11 @@ giữa độ trễ của dữ liệu mới và tốc độ xả tồn đọng.
     0.01 lần rơi/s và 20 s gián đoạn: biên 0 rơi thường xuyên nhất (×1.5) nhưng hồi nhanh nhất
     (×0.85), biên N−1 rơi ít nhất (×0.5) nhưng hồi chậm nhất (×1.15). Các biên tái kết nối rải rác
     theo thời gian.
-  * **COHORT** (kịch bản `storm`): cứ 120 s, 50% số biên đang kết nối rơi **cùng lúc** và hồi sau
-    log-normal(20 s, cv 0.15), tức nhiều biên tái kết nối trong một khoảng ngắn.
+  * **COHORT** (kịch bản `storm`): cứ 120 s, một nửa số biên (3/6, chọn ngẫu nhiên trong các biên
+    đang kết nối) rơi **cùng lúc** và hồi sau log-normal(20 s, cv 0.15), tức nhiều biên tái kết nối
+    trong một khoảng ngắn. Kịch bản chỉ có mất kết nối do storm (`cohortStormsOnly = true`, mặc
+    định): biên đã nối lại giữ kết nối tới khi một storm sau chọn nó, nên mỗi lần chạy có đúng 15
+    lần mất kết nối.
 * **Cơ chế công bằng**: mọi lần gửi đều đi qua bộ lập lịch; chính sách chỉ trả về quyết định cấp
   phát, bộ khung thực thi đúng quyết định đó. Cùng seed thì bốn chính sách nhận cùng luồng dữ liệu
   và cùng dòng thời gian gián đoạn (SelfTest kiểm chứng ở mỗi lần build).
@@ -116,7 +119,7 @@ với A (tốt nhất).
 | `rho1.1` | NF ✓ | NF ✓ | RL ✓ | RL ✓ | FIFO = RL | FIFO = RL = RR = NF | RL ✓ | RL = FIFO |
 | `imbalance_zipf` | NF ✓ | NF ✓ | FIFO ✓ | FIFO ✓ | FIFO = RL = RR | RR ✓ | FIFO = RR = RL | RR = FIFO = RL |
 | `imbalance_dominant` | NF ✓ | NF ✓ | FIFO ✓ | FIFO ✓ | FIFO = RL = RR | RR ✓ | FIFO = RR = RL | RR = FIFO = RL |
-| `storm` | NF ✓ | NF ✓ | FIFO ✓ | FIFO ✓ | FIFO = RL = RR | RR ✓ | FIFO ✓ | FIFO = RR |
+| `storm` | NF ✓ | NF ✓ | FIFO ✓ | FIFO ✓ | FIFO = RR = RL | RR ✓ | FIFO = RR = RL | FIFO = RR = RL |
 
 Ba quy luật lặp lại ở gần như mọi kịch bản:
 
@@ -179,7 +182,7 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | -15% [-19%; -10%] | +6.1% [+4.7%; +7.5%] | -85% [-89%; -79%] |
 | `imbalance_zipf` | -33% [-38%; -27%] | -50% [-54%; -47%] | -92% [-94%; -90%] |
 | `imbalance_dominant` | -13% [-23%; -2.1%] | -43% [-48%; -39%] | -94% [-96%; -92%] |
-| `storm` | -39% [-42%; -35%] | -54% [-57%; -50%] | -93% [-94%; -93%] |
+| `storm` | -36% [-38%; -34%] | -43% [-44%; -42%] | -87% [-88%; -86%] |
 
 **Độ trễ dữ liệu mới, p95** (đuôi phân phối, quan trọng với ứng dụng thời gian thực)
 
@@ -194,7 +197,7 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | +58% [+41%; +76%] | +12% [+8.4%; +15%] | -79% [-85%; -72%] |
 | `imbalance_zipf` | -33% [-48%; -15%] | -56% [-61%; -50%] | -98% [-98%; -97%] |
 | `imbalance_dominant` | +3.8% [-11%; +21%] (ns) | -47% [-50%; -43%] | -98% [-99%; -98%] |
-| `storm` | -21% [-28%; -14%] | -56% [-59%; -52%] | -98% [-98%; -98%] |
+| `storm` | -66% [-79%; -45%] | -46% [-47%; -44%] | -97% [-97%; -97%] |
 
 **Độ trễ dữ liệu bù, trung bình**
 
@@ -209,7 +212,7 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | +40% [+21%; +62%] | -35% [-41%; -29%] | +477% [+403%; +562%] |
 | `imbalance_zipf` | +11% [+7.2%; +15%] | +16% [+11%; +22%] | +948% [+754%; +1185%] |
 | `imbalance_dominant` | +11% [+8.5%; +14%] | +23% [+18%; +27%] | +869% [+693%; +1085%] |
-| `storm` | +18% [+15%; +22%] | +25% [+23%; +28%] | +1096% [+1000%; +1201%] |
+| `storm` | +18% [+17%; +19%] | +23% [+22%; +24%] | +784% [+749%; +821%] |
 
 **Thời gian xả tồn đọng sau tái kết nối**
 
@@ -224,7 +227,7 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | +86% [-15%; +310%] (ns) | +6.6% [-5.6%; +20%] (ns) | +323% [+60%; +1016%] ⁽ʷ⁾ |
 | `imbalance_zipf` | -17% [-24%; -9.1%] | +4.0% [+1.9%; +6.0%] | +1100% [+767%; +1561%] |
 | `imbalance_dominant` | -28% [-35%; -21%] | +4.0% [-0.3%; +8.5%] ⁽ʷ⁾ | +927% [+663%; +1282%] |
-| `storm` | -15% [-19%; -11%] | +8.7% [+5.2%; +12%] | +1323% [+1059%; +1646%] |
+| `storm` | -20% [-23%; -18%] | +1.4% [+0.6%; +2.3%] | +749% [+702%; +798%] |
 
 **Đỉnh tồn đọng**
 
@@ -239,7 +242,7 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | +1.9% [+0.4%; +3.4%] | +0.1% [-0.1%; +0.4%] (ns) | +27% [+19%; +36%] |
 | `imbalance_zipf` | +1.6% [-1.2%; +4.5%] (ns) | +0.6% [-1.4%; +2.6%] (ns) | +208% [+165%; +259%] |
 | `imbalance_dominant` | +3.6% [-0.3%; +7.8%] (ns) | +1.0% [-0.6%; +2.7%] (ns) | +139% [+105%; +177%] |
-| `storm` | +3.1% [-1.5%; +7.8%] (ns) | +2.1% [-0.3%; +4.4%] (ns) | +460% [+412%; +514%] |
+| `storm` | +0.0% [+0.0%; +0.0%] (ns) | +0.0% [+0.0%; +0.0%] (ns) | +56% [+50%; +62%] |
 
 **Tỷ lệ dữ liệu bù đã giao**
 
@@ -254,14 +257,14 @@ biết mỗi chính sách khác thay đổi từng chỉ số bao nhiêu phần 
 | `rho1.1` | -4.1% [-7.2%; -1.1%] | +7.3% [+3.7%; +11%] | -68% [-71%; -64%] |
 | `imbalance_zipf` | -1.0% [-2.0%; +0.0%] (ns) | -1.6% [-3.4%; +0.3%] (ns) | -56% [-61%; -51%] |
 | `imbalance_dominant` | -0.6% [-1.3%; +0.0%] (ns) | -1.8% [-3.6%; -0.1%] (ns) | -55% [-61%; -48%] |
-| `storm` | -0.7% [-1.2%; -0.2%] | -1.9% [-2.6%; -1.1%] | -70% [-72%; -68%] |
+| `storm` | +0.0% [+0.0%; +0.0%] (ns) | +0.0% [+0.0%; +0.0%] (ns) | -27% [-28%; -26%] |
 
 Nhận xét:
 
 * **New-first** giảm độ trễ dữ liệu mới 64–97% so với FIFO ở mọi kịch bản. Đổi lại:
-  * độ trễ dữ liệu bù gấp 5.8 đến 12 lần;
+  * độ trễ dữ liệu bù gấp 5.8 đến 11 lần;
   * thời gian xả tồn đọng gấp 3.8 đến 33 lần;
-  * tỷ lệ dữ liệu bù đã giao thấp hơn 28–70%.
+  * tỷ lệ dữ liệu bù đã giao thấp hơn 27–68%.
 
   Đây là đánh đổi lớn nhất và ổn định nhất của cả thí nghiệm.
 * **Round-robin** có độ trễ dữ liệu mới trung bình tốt hơn FIFO ở mọi kịch bản. Tuy vậy, **đuôi
@@ -270,7 +273,7 @@ Nhận xét:
   cao hoặc dồn vào một biên, phần chia đều không còn khớp với nơi dữ liệu thực sự phát sinh. Bù
   lại, RR xả tồn đọng nhanh hơn FIFO 3–28% ở mọi kịch bản không quá tải.
 * **Rate-limit** giảm độ trễ dữ liệu mới so với FIFO ở mọi kịch bản không quá tải, cả trung bình
-  lẫn p95, kể cả ở ρ = 0.9 và khi tải lệch. Cái giá là độ trễ dữ liệu bù cao hơn FIFO 6–25%. Ở
+  lẫn p95, kể cả ở ρ = 0.9 và khi tải lệch. Cái giá là độ trễ dữ liệu bù cao hơn FIFO 6–23%. Ở
   ρ = 1.1, Rate-limit đảo chiều: dữ liệu mới chậm hơn FIFO một chút (+6%), nhưng dữ liệu bù nhanh hơn
   35% (xem §5.6).
 * **Đỉnh tồn đọng** của FIFO, RR và RL không phân biệt được ở 9/10 kịch bản. Đỉnh tồn đọng do
@@ -374,68 +377,74 @@ tiếp, ghép cặp theo seed.
 
 | chỉ số | FIFO | Round-robin | Rate-limit | New-first | Friedman p (W) |
 |---|---|---|---|---|---|
-| Độ trễ dữ liệu mới, TB (s, ↓) | 1.24 [1.10; 1.38] | 0.774 [0.659; 0.888] | 0.573 [0.517; 0.628] | **0.081 [0.079; 0.082]** ✓ | <10⁻⁴ (0.98) |
-| Độ trễ dữ liệu mới, p95 (s, ↓) | 5.98 [5.30; 6.66] | 4.79 [4.18; 5.40] | 2.64 [2.40; 2.87] | **0.107 [0.106; 0.107]** ✓ | <10⁻⁴ (0.98) |
-| Độ trễ dữ liệu bù, TB (s, ↓) | **14.5 [13.2; 15.7]** ✓ | 17.2 [15.5; 19.0] | 18.2 [16.4; 20.0] | 172 [162; 181] | <10⁻⁴ (0.96) |
-| Độ trễ dữ liệu bù, p95 (s, ↓) | **35.0 [29.1; 40.8]** ✓ | 41.4 [33.6; 49.1] | 39.3 [32.8; 45.7] | 305 [288; 322] | <10⁻⁴ (0.87) |
-| Đỉnh tồn đọng (đơn vị, ↓) | **13 531 [12 162; 14 900]** | *14 077 [12 406; 15 749]* | *13 851 [12 382; 15 320]* | 75 125 [69 154; 81 096] | <10⁻⁴ (0.66) |
-| Thời gian xả tồn đọng, TB (s, ↓) | 10.2 [9.33; 11.0] | **8.59 [8.01; 9.18]** ✓ | 11.1 [10.1; 12.2] | 149 [114; 185] | <10⁻⁴ (0.91) |
-| Tỷ lệ dữ liệu bù đã giao (tỷ lệ, ↑) | **0.969 [0.958; 0.979]** ✓ | 0.962 [0.952; 0.973] | 0.951 [0.938; 0.963] | 0.292 [0.277; 0.308] | <10⁻⁴ (0.91) |
-| Công bằng Jain (dữ liệu bù) (chỉ số, ↑) | **0.996 [0.993; 0.998]** | *0.995 [0.992; 0.998]* | 0.994 [0.990; 0.997] | 0.695 [0.632; 0.758] | <10⁻⁴ (0.78) |
+| Độ trễ dữ liệu mới, TB (s, ↓) | 0.557 [0.522; 0.592] | 0.359 [0.331; 0.387] | 0.317 [0.298; 0.336] | **0.072 [0.071; 0.072]** ✓ | <10⁻⁴ (0.98) |
+| Độ trễ dữ liệu mới, p95 (s, ↓) | 3.81 [3.58; 4.04] | 1.83 [1.35; 2.30] | 2.08 [1.95; 2.21] | **0.107 [0.106; 0.107]** ✓ | <10⁻⁴ (0.90) |
+| Độ trễ dữ liệu bù, TB (s, ↓) | **12.0 [11.8; 12.3]** ✓ | 14.2 [14.0; 14.5] | 14.8 [14.5; 15.1] | 107 [102; 112] | <10⁻⁴ (1.00) |
+| Độ trễ dữ liệu bù, p95 (s, ↓) | **20.7 [20.3; 21.1]** ✓ | 21.7 [21.2; 22.2] | 21.1 [20.7; 21.5] | 168 [161; 176] | <10⁻⁴ (1.00) |
+| Đỉnh tồn đọng (đơn vị, ↓) | **8 556 [8 245; 8 867]** | *8 556 [8 245; 8 867]* | *8 556 [8 245; 8 867]* | 13 383 [12 720; 14 046] | <10⁻⁴ (1.00) |
+| Thời gian xả tồn đọng, TB (s, ↓) | 17.5 [16.6; 18.3] | **13.9 [13.1; 14.8]** ✓ | 17.7 [16.8; 18.6] | 148 [140; 157] | <10⁻⁴ (1.00) |
+| Tỷ lệ dữ liệu bù đã giao (tỷ lệ, ↑) | **1.00 [1.00; 1.00]** | *1.00 [1.00; 1.00]* | *1.00 [1.00; 1.00]* | 0.729 [0.716; 0.741] | <10⁻⁴ (1.00) |
+| Công bằng Jain (dữ liệu bù) (chỉ số, ↑) | **1.00 [1.00; 1.00]** | *1.00 [1.00; 1.00]* | *1.00 [1.00; 1.00]* | 0.906 [0.877; 0.936] | <10⁻⁴ (1.00) |
 
-* Ở `storm`, cứ 120 s thì một nửa số biên đang kết nối rơi cùng lúc rồi tái kết nối gần như cùng
-  lúc. Các đợt mất kết nối đều đặn hơn, nên khoảng tin cậy hẹp hơn `base` nhiều.
-* Thứ hạng giữ nguyên, nhưng khác biệt giữa FIFO, RR và RL **rõ hơn**:
-  * FIFO hơn hẳn về độ trễ dữ liệu bù (14.5 s; RR +18%, RL +25%) và về tỷ lệ giao (96.9%), chỉ số
-    sau ở `base` thì không phân biệt được;
-  * Rate-limit vẫn cho dữ liệu mới nhanh nhất trong ba chính sách không bỏ đói dữ liệu bù (−54% so
-    với FIFO).
-* **New-first chịu thiệt nhiều nhất khi tái kết nối đồng loạt.** Nó chỉ giao được 29% dữ liệu bù,
-  so với 45% ở `base`. Đỉnh tồn đọng của nó gấp 5.6 lần FIFO (75 000 so với 13 500 đơn vị), so với
-  khoảng 3 lần ở `base`. Hạn mức `q` cố định không tăng theo số biên cùng có tồn đọng.
+* Ở `storm`, cứ 120 s thì một nửa số biên (3/6) rơi cùng lúc rồi tái kết nối gần như cùng lúc, và
+  ngoài các storm không có lần mất kết nối nào khác (đúng 15 lần mỗi lần chạy, so với trung bình 32
+  ở `base`). Các đợt mất kết nối đều đặn hơn, nên khoảng tin cậy hẹp hơn `base` nhiều.
+* FIFO, RR và RL **xả hết** tồn đọng của mọi storm trong cửa sổ đo (tỷ lệ giao 1.00 ở cả 20 lần
+  lặp) và có cùng đỉnh tồn đọng ở mọi seed: đỉnh là lượng dữ liệu tích lại trong lúc mất kết nối,
+  chưa phụ thuộc chính sách. Khác biệt giữa ba chính sách chỉ còn ở độ trễ, và **rõ hơn** ở `base`:
+  * FIFO hơn hẳn về độ trễ dữ liệu bù (12.0 s; RR +18%, RL +23%);
+  * Rate-limit cho dữ liệu mới nhanh nhất trong ba chính sách không bỏ đói dữ liệu bù (−43% so
+    với FIFO; RR −36%);
+  * RR xả mỗi đợt tồn đọng nhanh nhất (−20% so với FIFO).
+* **New-first** vẫn bỏ đói dữ liệu bù, nhưng nhẹ hơn ở `base`: nó giao được 73% dữ liệu bù (45% ở
+  `base`) và đỉnh tồn đọng chỉ cao hơn FIFO 56% (ở `base` gấp khoảng 3 lần). Lý do là storms-only
+  sinh ít dữ liệu bù hơn hẳn (trung bình 41 900 đơn vị mỗi lần chạy, so với 80 800 ở `base`).
+  Độ trễ dữ liệu bù của nó vẫn gấp 8.8 lần FIFO, vì hạn mức `q` cố định không tăng theo số biên cùng
+  có tồn đọng.
 
 ### 5.9 Công bằng giữa các biên
 
 Chỉ số Jain của việc giao dữ liệu bù cho FIFO, RR và RL đều từ 0.966 trở lên ở mọi kịch bản. Ba
 chính sách này hầu như không phân biệt được: chênh lệch so với FIFO dưới 1%, phần lớn là ns.
-New-first thấp hơn rõ rệt, từ 0.676 (`rho1.1`) đến 0.899 (`rho0.4`). Biên nào có tồn đọng lớn thì
+New-first thấp hơn rõ rệt, từ 0.676 (`rho1.1`) đến 0.906 (`storm`). Biên nào có tồn đọng lớn thì
 bị hạn mức nhỏ giữ lại lâu hơn, nên dữ liệu bù được giao không đều giữa các biên.
 
 ### 5.10 Độ tin cậy của các kết luận
 
-* **378/480** so sánh cặp có ý nghĩa theo t-test với hiệu chỉnh Holm trong từng họ, và **384/480**
+* **375/480** so sánh cặp có ý nghĩa theo t-test với hiệu chỉnh Holm trong từng họ, và **377/480**
   khi kiểm soát FDR toàn cục bằng Benjamini–Hochberg. Hai cách kiểm soát cho kết luận gần như trùng
   nhau.
-* t-test và Wilcoxon cho kết luận khác nhau ở **17/480** so sánh. Theo quy tắc ở §4, các so sánh
+* t-test và Wilcoxon cho kết luận khác nhau ở **16/480** so sánh. Theo quy tắc ở §4, các so sánh
   này không được tính là khác biệt vững. Phần lớn rơi vào các cặp FIFO/RR/RL có tỷ số gần 1, chẳng
   hạn ở `N16`.
-* Shapiro–Wilk bác bỏ tính chuẩn của log-tỷ số ở 238/480 so sánh. Đó là lý do mọi kết luận "hơn
+* Shapiro–Wilk bác bỏ tính chuẩn của log-tỷ số ở 237/471 so sánh (9 cặp FIFO/RR/RL ở `storm`
+  có giá trị giống hệt nhau ở mọi seed nên không kiểm định được). Đó là lý do mọi kết luận "hơn
   hẳn" đều đòi hỏi thêm Wilcoxon, vốn không cần giả định chuẩn.
-* **Số ngẫu nhiên chung** giảm phương sai của so sánh theo trung vị 2.6 lần (khoảng tứ phân vị
-  1.2–24.7 lần), tức tương đương với việc chạy thêm từng ấy lần lặp nếu các chính sách được chạy
+* **Số ngẫu nhiên chung** giảm phương sai của so sánh theo trung vị 2.5 lần (khoảng tứ phân vị
+  1.1–24.1 lần, trên 471 so sánh), tức tương đương với việc chạy thêm từng ấy lần lặp nếu các chính sách được chạy
   độc lập.
 * **Độ chính xác** (`STATS.md` §5): ở ô kém nhất của mỗi kịch bản và chỉ số, giá trị tuyệt đối có
-  sai số tương đối từ ±5% đến ±57%, vì các lần lặp khác nhau nhiều. Tỷ số giữa hai chính sách thì chính xác hơn nhiều: nửa độ rộng
-  trung vị từ ±3% đến ±28% tùy kịch bản và chỉ số. Những so sánh còn rộng đều là cặp có tỷ số gần
+  sai số tương đối từ ±1.7% đến ±57%, vì các lần lặp khác nhau nhiều. Tỷ số giữa hai chính sách thì chính xác hơn nhiều: nửa độ rộng
+  trung vị từ ±0.9% đến ±28% tùy kịch bản và chỉ số. Những so sánh còn rộng đều là cặp có tỷ số gần
   1, tức hai chính sách gần như tương đương về chỉ số đó.
 
 ## 6. Chọn chính sách theo điều kiện
 
 | Điều kiện hoặc mục tiêu | Nên chọn | Căn cứ (20 lần lặp, so với FIFO trên cùng seed) |
 |---|---|---|
-| Dữ liệu mới phải đến ngay (giám sát, cảnh báo), dữ liệu bù chờ được | **New-first** | độ trễ dữ liệu mới thấp nhất ở 10/10 kịch bản (−64% đến −97%); nhưng độ trễ bù gấp 5.8–12 lần, và chỉ 29–71% dữ liệu bù kịp giao |
+| Dữ liệu mới phải đến ngay (giám sát, cảnh báo), dữ liệu bù chờ được | **New-first** | độ trễ dữ liệu mới thấp nhất ở 10/10 kịch bản (−64% đến −97%); nhưng độ trễ bù gấp 5.8–11 lần, và chỉ 29–73% dữ liệu bù kịp giao |
 | Dữ liệu bù phải về sớm và đủ (đối soát, tính cước, lưu trữ) | **FIFO** | độ trễ bù thấp nhất, hơn hẳn ở 8/10 kịch bản; tỷ lệ giao cao nhất hoặc ngang cao nhất ở 9/10 |
 | Cân bằng hai loại dữ liệu khi tải vừa (ρ ≤ 0.7) và chia đều giữa các biên | **Round-robin** | ở `base`, `N4`, `N10`, `N16` và `rho0.4`: độ trễ dữ liệu mới −42% đến −64%, độ trễ bù chỉ +3% đến +13%; xả tồn đọng nhanh nhất ở 9/10 kịch bản |
 | Tải cao (ρ ≈ 0.9) hoặc tải dồn vào một biên | **Rate-limit** | p95 dữ liệu mới −18% (ρ = 0.9) và −47% (`imbalance_dominant`); RR ở hai kịch bản này có p95 tệ hơn FIFO (+49%) hoặc không khác |
 | Quá tải (ρ > 1) | **Rate-limit** cho dữ liệu bù, **New-first** cho dữ liệu mới | RL: độ trễ bù −35%, tỷ lệ giao 94% (✓); NF: dữ liệu mới 6.0 s so với 26–33 s |
-| Nhiều biên tái kết nối cùng lúc | **FIFO**, hoặc **Rate-limit** nếu cần dữ liệu mới nhanh hơn | FIFO ✓ cả độ trễ bù lẫn tỷ lệ giao; RL −54% độ trễ dữ liệu mới, độ trễ bù +25%; tránh New-first (chỉ 29% dữ liệu bù kịp giao) |
-| Công bằng giữa các biên | FIFO, RR hoặc RL | Jain ≥ 0.966, chênh nhau dưới 1%; New-first thấp nhất (0.68–0.90) |
+| Nhiều biên tái kết nối cùng lúc | **FIFO**, hoặc **Rate-limit** nếu cần dữ liệu mới nhanh hơn | FIFO ✓ độ trễ bù (FIFO, RR và RL đều giao hết dữ liệu bù); RL −43% độ trễ dữ liệu mới, độ trễ bù +23%; tránh New-first (độ trễ bù gấp 8.8 lần, chỉ 73% dữ liệu bù kịp giao) |
+| Công bằng giữa các biên | FIFO, RR hoặc RL | Jain ≥ 0.966, chênh nhau dưới 1%; New-first thấp nhất (0.68–0.91) |
 
 Không có chính sách nào tốt nhất mọi mặt. Nếu phải chọn một chính sách mặc định khi chưa biết trước
 điều kiện vận hành, **Rate-limit là lựa chọn ít rủi ro nhất** (nhận định của nhóm dựa trên các số
 liệu trên):
 
-* Nó không thua nặng ở chỉ số nào. Khi không quá tải, dữ liệu bù chậm hơn FIFO 6–25% và thời gian
+* Nó không thua nặng ở chỉ số nào. Khi không quá tải, dữ liệu bù chậm hơn FIFO 6–23% và thời gian
   xả dài hơn tới 37%, nhưng đỉnh tồn đọng và tỷ lệ giao thì không phân biệt được.
 * Khi tải ≤ 0.7, nó giảm độ trễ dữ liệu mới khoảng một nửa so với FIFO.
 * Nó giữ đuôi p95 tốt khi tải cao hoặc lệch.
@@ -453,9 +462,10 @@ Nhận định này gắn với tham số `R = 0.5·C` đã dùng.
 * **Chỉ số chỉ tính trên phần đã hoàn tất.** `backDelayMean` chỉ tính dữ liệu bù đã giao, và
   `drainMean` chỉ tính các lần xả đã xong trong cửa sổ. New-first giao ít dữ liệu bù, nên hai chỉ
   số này của nó là ước lượng lạc quan và phải đọc cùng tỷ lệ dữ liệu bù đã giao.
-* **Kịch bản `storm`** dùng hành vi đã publish: sau một storm, biên vẫn rơi lẻ theo đồng hồ riêng
-  ([`MODEL.md`](MODEL.md) §5). PR #1 thêm cờ `cohortStormsOnly` để chạy kiểu chỉ rơi theo storm;
-  với 5 seed, đổi cờ không làm thay đổi thứ hạng các chính sách.
+* **Kịch bản `storm`** là storms-only (`cohortStormsOnly = true`, mặc định từ commit `fdd3e05`):
+  biên chỉ mất kết nối khi bị storm chọn ([`MODEL.md`](MODEL.md) §5). Cả 20 lần lặp của `storm`
+  được sinh theo chế độ này. Chế độ storm cộng rơi rải rác (`cohortStormsOnly = false`) không được
+  khảo sát trong báo cáo.
 * **Tham số chính sách cố định**: Rate-limit `R = 0.5·C`, New-first `q = 0.05·C`. Kết luận về hai
   chính sách này gắn với các giá trị đó. Ví dụ, New-first với `q` lớn hơn sẽ xả tồn đọng nhanh hơn
   nhưng đổi lại độ trễ dữ liệu mới cao hơn.
