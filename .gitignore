@@ -22,3 +22,6 @@ Thumbs.db
 
 # local notes
 *.log
+
+# Python bytecode (analysis/crossing.py imports analysis/stats.py)
+__pycache__/

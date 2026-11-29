@@ -19,7 +19,8 @@ import backfill.policy.SchedulingPolicy;
  * progress to the console. Results land under {@code outRoot/<scenario>/...}.
  *
  * <p>Arguments: {@code outRoot seeds [onlyPolicy] [onlyScenario]}; an empty filter or
- * {@code all} means no filter. System properties:</p>
+ * {@code all} means no filter (the published grid). {@code onlyScenario = crossing} runs the
+ * storm x load crossing ({@link ScenarioGrid#crossing()}). System properties:</p>
  * <ul>
  *   <li>{@code backfill.firstSeed} (default 0): seeds run from firstSeed to firstSeed + seeds − 1,
  *       so extra replications can be added without re-running the first ones;</li>
@@ -42,8 +43,10 @@ public final class ExperimentRunner {
         String javaBin = System.getProperty("java.home") + (System.getProperty("os.name").toLowerCase().contains("win") ? "\\bin\\java.exe" : "/bin/java");
         String cp = System.getProperty("java.class.path");
 
-        List<SimParams> scenarios = ScenarioGrid.grid();
-        if (onlyScenario != null) {
+        // no filter: the published grid; "crossing": the storm x load crossing; else one scenario of either
+        List<SimParams> scenarios = onlyScenario == null ? ScenarioGrid.grid()
+                : onlyScenario.equals("crossing") ? ScenarioGrid.crossing() : ScenarioGrid.all();
+        if (onlyScenario != null && !onlyScenario.equals("crossing")) {
             scenarios.removeIf(s -> !s.name.equals(onlyScenario));
         }
         List<String> policies = new ArrayList<>();
