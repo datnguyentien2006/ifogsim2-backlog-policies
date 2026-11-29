@@ -143,7 +143,8 @@ public class SimParams {
                 for (int k = 0; k < n; k++) z += 1.0 / Math.pow(1.0 + k, zipfAlpha);
                 yield total * (1.0 / Math.pow(1.0 + i, zipfAlpha)) / z;
             }
-            case DOMINANT -> (i == 0)
+            case DOMINANT -> (n == 1) ? total    // a single edge carries the whole load
+                    : (i == 0)
                     ? dominantShare * total
                     : (1.0 - dominantShare) * total / Math.max(1, n - 1);
         };

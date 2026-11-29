@@ -35,6 +35,12 @@ Feeds hand-made and random queue states straight into every policy registered in
     `fifo` (global generation order, work-conserving), `ratelimit` (R reserved for backfill,
     remainder to fresh data), `newfirst` (fixed quota q reserved for backfill), `rr`
     (even share in turn, work-conserving, no edge starved while tokens ≥ active edges).
+* **A3 — tight budgets** (500 seeded states with 1–12 tokens at the default knobs, so the
+  budget is below the quota q = 6 and the rate R = 60): the same checks as A2. A policy must
+  honour the tokens it is given whatever its own cap says (`ratelimit` reserves `min(R, tokens)`,
+  `newfirst` `min(q, tokens)`).
+* **A4 — input validation.** `SchedulerEntity` rejects `rateLimitFactor` / `backfillQuotaFactor`
+  outside `[0, 1]` (also NaN): above 1, R or q would exceed the per-tick budget.
 
 ## Part B — end-to-end invariants (real iFogSim2 runs)
 
