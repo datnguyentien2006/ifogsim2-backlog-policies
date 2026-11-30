@@ -38,4 +38,4 @@ fi
 echo
 echo "[demo] tables : $out/analysis/STATS.md"
 echo "[demo] figures: $out/analysis/figures/stats_*.png"
-echo "[demo] report : $repo/docs/REPORT_VI.md (method: docs/STATISTICS.md)"
+echo "[demo] report : $repo/docs/TECHNICAL_SPEC.md"

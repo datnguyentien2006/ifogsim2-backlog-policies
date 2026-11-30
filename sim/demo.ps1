@@ -42,7 +42,7 @@ if ($LASTEXITCODE -ne 0) { throw "analysis failed" }
 Write-Host ""
 Write-Host "[demo] tables : $out\analysis\STATS.md"
 Write-Host "[demo] figures: $out\analysis\figures\stats_*.png"
-Write-Host "[demo] report : $repo\docs\REPORT_VI.md (method: docs\STATISTICS.md)"
+Write-Host "[demo] report : $repo\docs\TECHNICAL_SPEC.md"
 if ($Open) {
     Start-Process (Join-Path $out "analysis\figures\stats_forest_vs_fifo.png")
     Start-Process (Join-Path $out "analysis\figures\stats_ci_backDelayMean.png")
