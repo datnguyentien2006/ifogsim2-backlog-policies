@@ -1,0 +1,2 @@
+policy,scenario,seed,N,rho,C,imbalance,outageMode,dataStart,dataEnd,genNew,genBack,delivNew,delivBack,leftNew,leftBack,newDelayMean,newDelayP50,newDelayP95,newDelayP99,backDelayMean,backDelayP50,backDelayP95,backDelayP99,backlogArea,backlogPeak,outages,restoresWithBacklog,drains,drainMean,drainMax,jainBackfill
+fifo,storm_rho0.4,10,6,0.400000,1200.000000,EVEN,COHORT,50.008237,655.000000,265123,25642,265075,25642,48,0,0.125395,0.065175,0.332018,1.676296,11.769039,11.642502,21.744632,24.663198,316709.000000,5063.000000,15,15,15,2.948973,5.120047,1.000000

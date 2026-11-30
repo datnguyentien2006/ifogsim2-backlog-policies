@@ -91,6 +91,9 @@ Scenario slices of the experiment grid (all one-factor-at-a-time from `base`):
 * `base` (N=6, ρ=0.7, EVEN, SCATTERED), `N4/N10/N16`, `ρ ∈ {0.4, 0.9, 1.1}`,
   `imbalance_zipf`, `imbalance_dominant`, `storm` (= COHORT outage regime).
 * `results/runs/<scenario>/...` — summaries in `*_run.csv`, 0.1 s time series in `*_tick.csv`.
+* Storm × load crossing, outside the grid: `storm_rho0.4`, `storm_rho0.9`, `storm_rho1.1`
+  (`ScenarioGrid.crossing()`, the `storm` regime at the other loads of the ρ sweep), 20 seeds each in
+  `results/crossing/` (run CSVs; seed 0 also keeps its tick CSV). Tables: `analysis/CROSSING.md`.
 
 Report with measured conclusions: `docs/REPORT.md`.
 
@@ -102,7 +105,10 @@ Friedman and Holm-adjusted pairwise tests. Method: `docs/STATISTICS.md`; generat
 ```powershell
 pip install -r analysis/requirements.txt
 python analysis/stats.py                    # tables, CSVs and figures from results/runs + results/replications
+python analysis/crossing.py                 # storm x load crossing -> analysis/CROSSING.md, analysis/crossing/*
 .\sim\run.ps1 grid -FirstSeed 5 -Seeds 15 -Jobs 2 -NoTicks -OutDir results/replications   # regenerate the replications
+.\sim\run.ps1 grid -Scenario crossing -Seeds 1 -OutDir results/crossing                       # crossing, seed 0 (with ticks)
+.\sim\run.ps1 grid -Scenario crossing -FirstSeed 1 -Seeds 19 -Jobs 2 -NoTicks -OutDir results/crossing
 .\sim\demo.ps1                              # demo: print the verdicts from the committed results
 .\sim\demo.ps1 -Mode quick -Scenario storm  # demo: run 4 policies x 10 seeds live, then analyse
 ```

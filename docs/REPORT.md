@@ -11,7 +11,8 @@ each; the raw CSVs are in `results/runs/<scenario>/`, the pivots in
 > **Statistical follow-up.** The 5-seed means below are point estimates. [`REPORT_VI.md`](REPORT_VI.md)
 > (Vietnamese) re-analyses the same scenarios with 20 replications per cell, confidence intervals and
 > paired significance tests ([method](STATISTICS.md)); where the two differ, the statistical report is
-> the one to quote.
+> the one to quote. Its §5.11 also crosses the storm regime with the four load levels (tables in
+> [`../analysis/CROSSING.md`](../analysis/CROSSING.md)).
 
 ---
 

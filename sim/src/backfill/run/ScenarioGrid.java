@@ -62,12 +62,36 @@ public final class ScenarioGrid {
         return list;
     }
 
+    /**
+     * Storm x load crossing, outside the published grid: the {@code storm} regime (COHORT) at the
+     * other load levels of the rho sweep, so the storm cell no longer exists at rho = 0.7 only.
+     * Run with {@code run.ps1 grid -Scenario crossing}; results live in {@code results/crossing}.
+     */
+    public static List<SimParams> crossing() {
+        List<SimParams> list = new ArrayList<>();
+        for (double rho : new double[] {0.4, 0.9, 1.1}) {
+            SimParams p = base();
+            p.name = "storm_rho" + fmtRho(rho);
+            p.outageMode = OutageMode.COHORT;
+            p.loadFactor = rho;
+            list.add(p);
+        }
+        return list;
+    }
+
+    /** The published grid followed by the crossing scenarios. */
+    public static List<SimParams> all() {
+        List<SimParams> list = grid();
+        list.addAll(crossing());
+        return list;
+    }
+
     /** Lookup by scenario name (RunMain / CLI). */
     public static SimParams byName(String name) {
-        for (SimParams p : grid()) {
+        for (SimParams p : all()) {
             if (p.name.equals(name)) return p;
         }
-        throw new IllegalArgumentException("Unknown scenario: " + name + " (see ScenarioGrid.grid())");
+        throw new IllegalArgumentException("Unknown scenario: " + name + " (see ScenarioGrid.grid() and crossing())");
     }
 
     public static String fmtRho(double rho) {
