@@ -2,9 +2,10 @@
 
 **Đề tài 2, đồ án Mạng máy tính HK261.** Bộ khung mô phỏng: iFogSim2 mở rộng (`sim/`) và bản
 mô phỏng trực quan trên trình duyệt (`web/`). Báo cáo này phân tích **800 lần chạy**
-(10 kịch bản × 4 chính sách × 20 lần lặp) bằng phương pháp thống kê mô tả trong
-[`STATISTICS.md`](STATISTICS.md). Mọi bảng số đầy đủ, kể cả các so sánh không đưa vào đây, nằm
-trong [`analysis/STATS.md`](../analysis/STATS.md); dữ liệu gốc nằm trong `results/`.
+(10 kịch bản × 4 chính sách × 20 lần lặp), cộng 240 lần chạy của tổ hợp storm × tải (§5.11),
+bằng phương pháp thống kê mô tả trong [`STATISTICS.md`](STATISTICS.md). Mọi bảng số đầy đủ, kể cả
+các so sánh không đưa vào đây, nằm trong [`analysis/STATS.md`](../analysis/STATS.md) và
+[`analysis/CROSSING.md`](../analysis/CROSSING.md); dữ liệu gốc nằm trong `results/`.
 
 ---
 
@@ -60,6 +61,7 @@ giữa độ trễ của dữ liệu mới và tốc độ xả tồn đọng.
 | tải dữ liệu mới so với năng lực trung tâm | `rho0.4`, `base` (ρ = 0.7), `rho0.9`, `rho1.1` (quá tải) |
 | chênh lệch tồn đọng giữa các biên | `base` (EVEN), `imbalance_zipf`, `imbalance_dominant` |
 | tái kết nối đồng loạt hay rải rác | `base` (SCATTERED), `storm` (COHORT) |
+| tổ hợp storm × tải (§5.11) | `storm_rho0.4`, `storm` (ρ = 0.7), `storm_rho0.9`, `storm_rho1.1`, đặt cạnh `rho0.4`, `base`, `rho0.9`, `rho1.1` |
 
 **Lặp và ghép cặp.** Mỗi ô (kịch bản × chính sách) chạy **20 lần lặp độc lập** (seed 0–19), mỗi
 lần 600 s đo sau 50 s khởi động. Cùng một seed, bốn chính sách thấy cùng dữ liệu đầu vào, nên mọi
@@ -428,6 +430,94 @@ bị hạn mức nhỏ giữ lại lâu hơn, nên dữ liệu bù được giao
   trung vị từ ±0.9% đến ±28% tùy kịch bản và chỉ số. Những so sánh còn rộng đều là cặp có tỷ số gần
   1, tức hai chính sách gần như tương đương về chỉ số đó.
 
+### 5.11 Tái kết nối đồng loạt ở các mức tải khác (tổ hợp storm × ρ)
+
+Thiết kế quét từng yếu tố chỉ chạy storm ở ρ = 0.7 (`storm`, §5.8). Để kiểm tra kết luận của §5.8
+ở các mức tải khác, nhóm chạy thêm ba ô `storm_rho0.4`, `storm_rho0.9` và `storm_rho1.1`: cùng chế
+độ storms-only như `storm`, 20 lần lặp mỗi ô, tổng cộng 240 lần chạy mới trong `results/crossing/`.
+Ba ô này được đặt cạnh các ô rải rác cùng mức tải (`rho0.4`, `base`, `rho0.9`, `rho1.1`). Phương
+pháp như §4, trừ phần đối chiếu bootstrap BCa. Bảng đầy đủ nằm trong
+[`analysis/CROSSING.md`](../analysis/CROSSING.md).
+
+Chính sách tốt nhất theo chế độ mất kết nối và mức tải (cách đọc như §5.2):
+
+| chỉ số | mất kết nối | ρ = 0.4 | ρ = 0.7 | ρ = 0.9 | ρ = 1.1 |
+|---|---|---|---|---|---|
+| Độ trễ dữ liệu mới, TB | rải rác | NF = RL | NF ✓ | NF ✓ | NF ✓ |
+| Độ trễ dữ liệu mới, TB | storm | NF ✓ | NF ✓ | NF ✓ | NF ✓ |
+| Độ trễ dữ liệu mới, p95 | rải rác | NF = RL | NF ✓ | NF ✓ | NF ✓ |
+| Độ trễ dữ liệu mới, p95 | storm | NF = RL | NF ✓ | NF ✓ | NF ✓ |
+| Độ trễ dữ liệu bù, TB | rải rác | FIFO ✓ | FIFO ✓ | FIFO ✓ | RL ✓ |
+| Độ trễ dữ liệu bù, TB | storm | FIFO ✓ | FIFO ✓ | FIFO ✓ | RL ✓ |
+| Đỉnh tồn đọng | rải rác | FIFO = RR = RL | FIFO = RL = RR | FIFO = RL = RR | FIFO = RL |
+| Đỉnh tồn đọng | storm | FIFO = RR = RL | FIFO = RR = RL | FIFO = RL = RR | NF = FIFO = RL = RR |
+| Thời gian xả tồn đọng, TB | rải rác | RR ✓ | RR ✓ | RR ✓ | FIFO = RL = RR = NF |
+| Thời gian xả tồn đọng, TB | storm | RR ✓ | RR ✓ | RR ✓ | RR ⁽*⁾ |
+| Tỷ lệ dữ liệu bù đã giao | rải rác | FIFO = RR = RL | FIFO = RR = RL | FIFO = RL = RR | RL ✓ |
+| Tỷ lệ dữ liệu bù đã giao | storm | FIFO = RR = RL | FIFO = RR = RL | FIFO = RR = RL | RL ✓ |
+
+⁽*⁾ Chỉ RR có lần xả xong, ở 10/20 seed. Với FIFO, RL và NF, không biên nào vừa tái kết nối được
+xả rỗng hàng đợi trong cửa sổ đo: một lần xả chỉ được tính khi cả dữ liệu mới lẫn dữ liệu bù của
+biên về 0 ([`MODEL.md`](MODEL.md)), mà khi quá tải thì hàng đợi dữ liệu mới không cạn.
+
+![Storm (nét liền) và rải rác (nét đứt) ở bốn mức tải](../analysis/figures/crossing_rho.png)
+
+* **Ở ρ ≤ 0.9, các kết luận của §5.8 đúng ở cả ba mức tải.** New-first nhanh nhất cho dữ liệu
+  mới, FIFO nhanh nhất cho dữ liệu bù và RR xả nhanh nhất (cả ba đều ✓ ở ρ = 0.4, 0.7 và 0.9).
+  FIFO, RR và RL giao hết dữ liệu bù và có cùng đỉnh tồn đọng. Ở ρ = 0.4, Rate-limit và New-first
+  cho cùng độ trễ dữ liệu mới (0.071 s): New-first hơn 0.04%, có ý nghĩa thống kê nhưng không
+  đáng kể.
+* **Lợi thế về dữ liệu mới của Rate-limit so với FIFO giảm dần khi tải tăng:** −44% ở ρ = 0.4,
+  −43% ở 0.7, −13% ở 0.9, rồi +3.0% ở ρ = 1.1. Ở tải cao, RR có đuôi p95 dữ liệu mới tệ hơn FIFO
+  (+76% ở ρ = 0.9, +43% ở ρ = 1.1), còn RL vẫn thấp hơn FIFO 12% ở ρ = 0.9. Khi mất kết nối rải
+  rác, `rho0.9` cho kết quả cùng chiều (§5.4: RR +49%, RL −18%).
+* **Quá tải dưới storm (`storm_rho1.1`)**: thứ hạng đổi giống như khi mất kết nối rải rác (§5.6),
+  và lợi thế của Rate-limit còn rõ hơn:
+
+| chỉ số | FIFO | Round-robin | Rate-limit | New-first | Friedman p (W) |
+|---|---|---|---|---|---|
+| Độ trễ dữ liệu mới, TB (s, ↓) | 31.3 [31.0; 31.6] | 28.8 [28.3; 29.2] | 32.2 [31.9; 32.5] | **19.4 [19.0; 19.9]** ✓ | <10⁻⁴ (1.00) |
+| Độ trễ dữ liệu mới, p95 (s, ↓) | 58.5 [58.1; 58.9] | 83.8 [79.5; 88.2] | 64.0 [62.6; 65.3] | **40.5 [39.7; 41.4]** ✓ | <10⁻⁴ (0.98) |
+| Độ trễ dữ liệu bù, TB (s, ↓) | 32.0 [31.6; 32.4] | 48.9 [47.1; 50.7] | **18.6 [18.2; 19.1]** ✓ | 181 [177; 185] | <10⁻⁴ (1.00) |
+| Độ trễ dữ liệu bù, p95 (s, ↓) | 49.2 [48.8; 49.6] | 103 [93.2; 112] | **22.5 [21.9; 23.1]** ✓ | 301 [290; 312] | <10⁻⁴ (1.00) |
+| Đỉnh tồn đọng (đơn vị, ↓) | *77 997 [77 480; 78 515]* | *78 249 [77 593; 78 906]* | *77 997 [77 480; 78 515]* | **77 996 [77 478; 78 514]** | 0.9281 (0.01) |
+| Thời gian xả tồn đọng, TB (s, ↓) | — | **233 [169; 297] (n = 10)** | — | — | — |
+| Tỷ lệ dữ liệu bù đã giao (tỷ lệ, ↑) | 0.799 [0.790; 0.808] | 0.830 [0.809; 0.852] | **1.00 [1.00; 1.00]** ✓ | 0.470 [0.462; 0.478] | <10⁻⁴ (0.97) |
+| Công bằng Jain (dữ liệu bù) (chỉ số, ↑) | 0.925 [0.898; 0.953] | 0.965 [0.958; 0.972] | **1.00 [1.00; 1.00]** ✓ | 0.768 [0.723; 0.812] | <10⁻⁴ (0.95) |
+
+  * Rate-limit nhanh nhất cho dữ liệu bù: 18.6 s, so với 32.0 s của FIFO (−42% [−43%; −41%]; khi
+    rải rác là −35%) và 48.9 s của RR. Nó cũng là chính sách duy nhất giao hết dữ liệu bù (1.00, so
+    với 0.80 của FIFO, 0.83 của RR và 0.47 của NF). Nhờ tốc độ R dành riêng, nó xả hết dữ liệu bù
+    của mỗi storm trong 21–24 s ở seed 0. FIFO cần 15–50 s, chậm dần qua từng storm, và chưa xả
+    xong đợt cuối khi hết giờ (hình dưới).
+  * New-first vẫn nhanh nhất cho dữ liệu mới (19.4 s, so với 28.8–32.2 s), nhưng chậm gấp 4.3 lần
+    [3.1; 6.2] so với khi rải rác (6.04 s). Lý do: storms-only giữ cả 6 biên kết nối trong phần lớn
+    thời gian, nên 92% dữ liệu đến dưới dạng dữ liệu mới, so với 84% khi rải rác. Ở ρ = 1.1, riêng
+    dữ liệu mới đã vào khoảng 1.01·C (khi rải rác là 0.93·C), nên kể cả New-first cũng không theo
+    kịp. Ở seed 0, hàng đợi dữ liệu mới của nó tăng từ khoảng 6 000 đơn vị lúc t = 100 s lên
+    46 000 lúc t = 600 s; khi rải rác, hàng đợi này chỉ dao động, trung bình khoảng 5 900.
+  * Đỉnh tồn đọng gần như bằng nhau ở cả bốn chính sách (khoảng 78 000 đơn vị, Friedman p = 0.93).
+
+![Tồn đọng dữ liệu bù dưới storm, ρ = 0.9 và 1.1, seed 0](../analysis/figures/crossing_ticks.png)
+
+* **Storm so với rải rác ở cùng mức tải.** Hai chế độ khác nhau ở hai điểm cùng lúc. Storm làm
+  các biên rơi đồng loạt, nhưng storms-only cũng chỉ có 15 lần mất kết nối mỗi lần chạy (rải rác:
+  trung bình 32), nên chỉ khoảng 8% dữ liệu thành dữ liệu bù (rải rác: 16%). Tồn đọng của mỗi lần
+  tái kết nối thì gần như bằng nhau, ví dụ ở ρ = 0.7 là khoảng 2 800 đơn vị so với 2 700.
+  * Vì có ít lần mất kết nối hơn, đỉnh tồn đọng thấp hơn 40–44% và độ trễ dữ liệu bù thấp hơn
+    26–35% (FIFO, RR và RL ở ρ ≤ 0.9).
+  * Thời gian xả lại dài hơn: với FIFO là +66% [+50%; +84%] ở ρ = 0.4, +140% [+114%; +170%] ở 0.7
+    và +197% [+155%; +247%] ở 0.9; RR và RL tăng cùng mức (+49% đến +196%). Tồn đọng mỗi lần tái
+    kết nối không lớn hơn, nên phần tăng này là hiệu ứng của việc đồng loạt: ba biên cùng xả và
+    phải chia nhau phần năng lực còn dư sau khi phục vụ dữ liệu mới, khoảng (1 − ρ)·C. Phần dư này
+    nhỏ dần khi tải tăng, nên chênh lệch cũng lớn dần.
+  * New-first giao được nhiều dữ liệu bù hơn khi storm (+28% đến +68%), chủ yếu vì có ít dữ liệu
+    bù hơn.
+* **Độ tin cậy.** 138 trong 144 so sánh cặp của ba ô mới kiểm định được (6 so sánh còn lại là
+  thời gian xả ở `storm_rho1.1`). 111 so sánh có ý nghĩa theo cả t-test lẫn Wilcoxon (Holm), và
+  hai kiểm định không bất đồng ở so sánh nào. Các so sánh này là một họ riêng, không tính vào 480
+  so sánh của §5.10.
+
 ## 6. Chọn chính sách theo điều kiện
 
 | Điều kiện hoặc mục tiêu | Nên chọn | Căn cứ (20 lần lặp, so với FIFO trên cùng seed) |
@@ -435,27 +525,30 @@ bị hạn mức nhỏ giữ lại lâu hơn, nên dữ liệu bù được giao
 | Dữ liệu mới phải đến ngay (giám sát, cảnh báo), dữ liệu bù chờ được | **New-first** | độ trễ dữ liệu mới thấp nhất ở 10/10 kịch bản (−64% đến −97%); nhưng độ trễ bù gấp 5.8–11 lần, và chỉ 29–73% dữ liệu bù kịp giao |
 | Dữ liệu bù phải về sớm và đủ (đối soát, tính cước, lưu trữ) | **FIFO** | độ trễ bù thấp nhất, hơn hẳn ở 8/10 kịch bản; tỷ lệ giao cao nhất hoặc ngang cao nhất ở 9/10 |
 | Cân bằng hai loại dữ liệu khi tải vừa (ρ ≤ 0.7) và chia đều giữa các biên | **Round-robin** | ở `base`, `N4`, `N10`, `N16` và `rho0.4`: độ trễ dữ liệu mới −42% đến −64%, độ trễ bù chỉ +3% đến +13%; xả tồn đọng nhanh nhất ở 9/10 kịch bản |
-| Tải cao (ρ ≈ 0.9) hoặc tải dồn vào một biên | **Rate-limit** | p95 dữ liệu mới −18% (ρ = 0.9) và −47% (`imbalance_dominant`); RR ở hai kịch bản này có p95 tệ hơn FIFO (+49%) hoặc không khác |
-| Quá tải (ρ > 1) | **Rate-limit** cho dữ liệu bù, **New-first** cho dữ liệu mới | RL: độ trễ bù −35%, tỷ lệ giao 94% (✓); NF: dữ liệu mới 6.0 s so với 26–33 s |
-| Nhiều biên tái kết nối cùng lúc | **FIFO**, hoặc **Rate-limit** nếu cần dữ liệu mới nhanh hơn | FIFO ✓ độ trễ bù (FIFO, RR và RL đều giao hết dữ liệu bù); RL −43% độ trễ dữ liệu mới, độ trễ bù +23%; tránh New-first (độ trễ bù gấp 8.8 lần, chỉ 73% dữ liệu bù kịp giao) |
+| Tải cao (ρ ≈ 0.9) hoặc tải dồn vào một biên | **Rate-limit** | p95 dữ liệu mới −18% (ρ = 0.9) và −47% (`imbalance_dominant`); RR ở hai kịch bản này có p95 tệ hơn FIFO (+49%) hoặc không khác; dưới storm ở ρ = 0.9 cũng vậy (RL −12%, RR +76%, §5.11) |
+| Quá tải (ρ > 1) | **Rate-limit** cho dữ liệu bù, **New-first** cho dữ liệu mới | RL: độ trễ bù −35%, tỷ lệ giao 94% (✓); dưới storm −42% và giao hết dữ liệu bù (§5.11). NF: dữ liệu mới 6.0 s so với 26–33 s; dưới storm 19.4 s so với 29–32 s |
+| Nhiều biên tái kết nối cùng lúc | **FIFO** khi ρ ≤ 0.9 (hoặc **Rate-limit** nếu cần dữ liệu mới nhanh hơn); **Rate-limit** khi quá tải | ρ ≤ 0.9: FIFO ✓ độ trễ bù ở cả ba mức tải, và FIFO, RR, RL đều giao hết dữ liệu bù; RL giảm độ trễ dữ liệu mới 13–44% so với FIFO, đổi lại độ trễ bù +11% đến +30%. ρ = 1.1: RL ✓ độ trễ bù (−42%) và là chính sách duy nhất giao hết dữ liệu bù (§5.11). Tránh New-first (độ trễ bù gấp 4.1–12 lần FIFO, chỉ 47–89% dữ liệu bù kịp giao) |
 | Công bằng giữa các biên | FIFO, RR hoặc RL | Jain ≥ 0.966, chênh nhau dưới 1%; New-first thấp nhất (0.68–0.91) |
 
 Không có chính sách nào tốt nhất mọi mặt. Nếu phải chọn một chính sách mặc định khi chưa biết trước
 điều kiện vận hành, **Rate-limit là lựa chọn ít rủi ro nhất** (nhận định của nhóm dựa trên các số
 liệu trên):
 
-* Nó không thua nặng ở chỉ số nào. Khi không quá tải, dữ liệu bù chậm hơn FIFO 6–23% và thời gian
-  xả dài hơn tới 37%, nhưng đỉnh tồn đọng và tỷ lệ giao thì không phân biệt được.
+* Nó không thua nặng ở chỉ số nào. Khi không quá tải, dữ liệu bù chậm hơn FIFO 6–30% và thời gian
+  xả dài hơn tới 41% (hai mức cao nhất đều ở các ô storm của §5.11), nhưng đỉnh tồn đọng và tỷ lệ
+  giao thì không phân biệt được.
 * Khi tải ≤ 0.7, nó giảm độ trễ dữ liệu mới khoảng một nửa so với FIFO.
 * Nó giữ đuôi p95 tốt khi tải cao hoặc lệch.
-* Nó là chính sách tốt nhất cho dữ liệu bù khi quá tải.
+* Nó là chính sách tốt nhất cho dữ liệu bù khi quá tải, cả khi mất kết nối rải rác lẫn khi storm
+  (§5.11).
 
 Nhận định này gắn với tham số `R = 0.5·C` đã dùng.
 
 ## 7. Giới hạn
 
 * **Thiết kế quét từng yếu tố** quanh `base`: kết luận chỉ áp dụng cho các mức đã thử, và không
-  đo được tương tác giữa các yếu tố, ví dụ khi N lớn và tải cao xảy ra cùng lúc.
+  đo được tương tác giữa các yếu tố, ví dụ khi N lớn và tải cao xảy ra cùng lúc. Riêng tương tác
+  storm × tải đã được đo (§5.11); các tương tác khác (N × ρ, chênh lệch tồn đọng × storm) thì chưa.
 * **`rho1.1` không có trạng thái dừng.** Tải vượt năng lực nên tồn đọng tăng liên tục, và giá trị
   của mọi chỉ số phụ thuộc độ dài cửa sổ đo (600 s). So sánh giữa các chính sách vẫn hợp lệ vì cùng
   cửa sổ, nhưng không được ngoại suy giá trị tuyệt đối sang cửa sổ dài hơn.
@@ -464,8 +557,8 @@ Nhận định này gắn với tham số `R = 0.5·C` đã dùng.
   số này của nó là ước lượng lạc quan và phải đọc cùng tỷ lệ dữ liệu bù đã giao.
 * **Kịch bản `storm`** là storms-only (`cohortStormsOnly = true`, mặc định từ commit `fdd3e05`):
   biên chỉ mất kết nối khi bị storm chọn ([`MODEL.md`](MODEL.md) §5). Cả 20 lần lặp của `storm`
-  được sinh theo chế độ này. Chế độ storm cộng rơi rải rác (`cohortStormsOnly = false`) không được
-  khảo sát trong báo cáo.
+  và của ba ô tổ hợp `storm_rho*` được sinh theo chế độ này. Chế độ storm cộng rơi rải rác
+  (`cohortStormsOnly = false`) không được khảo sát trong báo cáo.
 * **Tham số chính sách cố định**: Rate-limit `R = 0.5·C`, New-first `q = 0.05·C`. Kết luận về hai
   chính sách này gắn với các giá trị đó. Ví dụ, New-first với `q` lớn hơn sẽ xả tồn đọng nhanh hơn
   nhưng đổi lại độ trễ dữ liệu mới cao hơn.
@@ -482,6 +575,9 @@ python analysis/stats.py                       # tính lại mọi bảng, CSV v
 .\sim\demo.ps1 -Mode quick -Scenario storm     # chạy trực tiếp 4 chính sách × 10 seed rồi phân tích
 .\sim\demo.ps1 -Mode web                       # mở mô phỏng trực quan trên trình duyệt
 .\sim\run.ps1 grid -FirstSeed 5 -Seeds 15 -Jobs 2 -NoTicks -OutDir results/replications   # sinh lại 600 lần chạy bổ sung
+.\sim\run.ps1 grid -Scenario crossing -Seeds 1 -OutDir results/crossing                       # tổ hợp storm × tải: seed 0
+.\sim\run.ps1 grid -Scenario crossing -FirstSeed 1 -Seeds 19 -Jobs 2 -NoTicks -OutDir results/crossing   # seed 1–19
+python analysis/crossing.py                    # bảng và hình của §5.11
 ```
 
 Bản bash tương ứng: `./sim/demo.sh`, `./sim/demo.sh quick storm 10 2`, `./sim/demo.sh web`.

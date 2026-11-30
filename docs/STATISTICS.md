@@ -135,7 +135,10 @@ sách còn lại theo quy tắc này.
 ## 7. Giới hạn
 
 * Thiết kế quét từng yếu tố quanh kịch bản gốc (one-factor-at-a-time): kết luận chỉ áp dụng cho
-  các mức đã thử, và không ước lượng được tương tác giữa các yếu tố.
+  các mức đã thử, và không ước lượng được tương tác giữa các yếu tố. Ngoại lệ duy nhất là tổ hợp
+  storm × ρ (`analysis/crossing.py`, [`CROSSING.md`](../analysis/CROSSING.md)): storm được chạy ở cả
+  bốn mức tải, đặt cạnh mất kết nối rải rác ở cùng mức tải. Các tương tác khác (N × ρ, chênh lệch
+  tồn đọng × storm) chưa được đo.
 * `backDelayMean` chỉ tính trên gói đã giao. New-first giao ít dữ liệu bù trước khi hết giờ, nên
   độ trễ bù của nó phải đọc kèm `backDelivered`.
 * `drainMean` không xác định khi một lần chạy không có lần xả nào; lần chạy đó bị loại khỏi ô
@@ -150,6 +153,9 @@ pip install -r analysis/requirements.txt
 .\sim\run.ps1 grid -Seeds 5                                            # results/runs (seed 0-4, có tick CSV)
 .\sim\run.ps1 grid -FirstSeed 5 -Seeds 15 -Jobs 2 -NoTicks -OutDir results/replications
 python analysis/stats.py                                               # results/summary_runs.csv, analysis/stats/*, analysis/STATS.md, figures
+.\sim\run.ps1 grid -Scenario crossing -Seeds 1 -OutDir results/crossing   # tổ hợp storm × ρ: seed 0, có tick CSV
+.\sim\run.ps1 grid -Scenario crossing -FirstSeed 1 -Seeds 19 -Jobs 2 -NoTicks -OutDir results/crossing
+python analysis/crossing.py                                            # analysis/crossing/*, analysis/CROSSING.md, figures/crossing_*
 .\sim\demo.ps1                                                         # in tóm tắt kết luận
 ```
 
