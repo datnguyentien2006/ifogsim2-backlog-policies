@@ -132,13 +132,16 @@ public final class SelfTest {
         return p;
     }
 
+    /** DOMINANT, seed 23: edge 0 (60 % of the load) reconnects with ~8.4k backlog units while the
+     *  other 8 restores carry < 1.8k each, so the case exercises the imbalance. (Seed 13 had no
+     *  restore with backlog in its 90 s window: every policy produced the same result.) */
     private static SimParams dominantCase() {
         SimParams p = ScenarioGrid.base();
         p.name = "st_dominant";
         p.numEdges = 6;
         p.simDuration = 90.0;
         p.imbalance = ImbalanceMode.DOMINANT;
-        p.seed = 13;
+        p.seed = 23;
         return p;
     }
 
@@ -527,11 +530,11 @@ public final class SelfTest {
         ok("B5 per-tick budget, rate-limit R cap, new-first quota cap (" + sc + ")");
         ok("B6 grant/arrival closure and tick-series sanity (" + sc + ")");
 
-        // coverage guard: with no outage-induced backlog every cap above is vacuous
+        // coverage guard: with no outage-induced backlog every cap above is vacuous, so every scenario
+        // (not only the mandatory one) must restore at least one edge with backlog
         long genBack = ref.l(0, "genBack"), restores = ref.l(0, "restoresWithBacklog");
-        if (mandatory) check(genBack > 0 && restores > 0, "B1 base scenario produced no backlog/restore (genBack="
+        check(genBack > 0 && restores > 0, "B1 scenario " + sc + " produced no backlog/restore (genBack="
                 + genBack + ", restoresWithBacklog=" + restores + "): invariants would be vacuous");
-        else if (genBack == 0 || restores == 0) warn("scenario " + sc + " produced no backlog/restore: weak coverage");
 
         // soft, qualitative expectations from docs/MODEL.md section 6 (WARN only, never fail the build).
         // NOTE: backfill delay is NOT used here on purpose: backDelayMean is averaged over DELIVERED units only,

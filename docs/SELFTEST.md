@@ -50,6 +50,10 @@ N=4, 90 s window, seed 5; `full` adds storm, ρ=1.1 and DOMINANT cases) and chec
 | B5 | **Predictable rates** — per tick, ratelimit sends ≤ R backfill units, newfirst ≤ q; every policy ≤ tokens; ratelimit/newfirst actually **reach** their cap (otherwise the scenario is too tame and the check would be vacuous) | a policy that ignores its own knob |
 | B6 | **Grant/arrival closure + time-series sanity** — nothing arrives that was not granted; tick rows are evenly spaced at `decisionInterval`; `backlogTot = new + back`; delivered ≤ granted totals (re-grants after a link loss may inflate granted, never deflate) | units teleporting past the grant bookkeeping, or a corrupt tick CSV |
 
+Every scenario of part B must reconnect at least one edge that holds backlog (`genBack > 0` and
+`restoresWithBacklog > 0`); otherwise no policy ever drains anything, B4–B6 are vacuous and the
+run fails. The DOMINANT case uses seed 23, where the dominant edge 0 reconnects with ~8.4k units.
+
 Soft (WARN-only) expectations: `newfirst` fresh delay ≤ `fifo`'s, and `newfirst` does not
 drain more backlog than `fifo`. Backfill *delay* is deliberately not used for soft ordering:
 `backDelayMean` averages over delivered units only, so a starved policy (newfirst) would look
