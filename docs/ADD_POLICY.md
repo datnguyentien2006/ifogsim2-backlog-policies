@@ -11,8 +11,8 @@ sim/src/backfill/policy/
 A policy is a pure **decision-maker**. It sees only:
 
 * `double now` — current sim time;
-* `double tokens` — the center budget for this tick (`⌊C·ΔT⌋`, identical for all policies);
-* `List<EdgeQueueView> edges` — one immutable view per edge: link state, first-element
+* `double tokens` — the center budget for this tick (`round(C·ΔT)`, identical for all policies);
+* `List<EdgeQueueView> edges` — one read-only, live view per edge (a grant pops its units at once): link state, first-element
   generation times and counts of the fresh/accumulated buffers;
 * `AllocationSink sink` — call `sink.grant(edgeIndex, isNew, count)` to give units out;
 * `SimParams params` — your policy's knobs.
