@@ -68,7 +68,7 @@ public class SimParams {
     public double outageDownSpread = 0.3;
     /** COHORT mode: seconds between storms; a random {@link #cohortFraction} of the edges drops each time. */
     public double cohortPeriod = 120.0;
-    /** COHORT mode: fraction of edges joining each storm. */
+    /** COHORT mode: fraction of the N edges joining each storm (drawn among the connected ones). */
     public double cohortFraction = 0.5;
     /** COHORT mode: cv of member reconnect offsets within one storm (small => simultaneous reconnection). */
     public double cohortCV = 0.15;
@@ -89,7 +89,8 @@ public class SimParams {
     /** COHORT + {@link #cohortStormsOnly} = false: seconds a reconnected storm member waits before
      *  it resumes its own SCATTERED drop clock. The wait models the calm spell that usually follows
      *  a storm; after it the edge drops and reconnects on its per-edge scattered schedule
-     *  ({@link #dropRateOfEdge}/{@link #downMeanOfEdge}, cv {@link #downCV}). Ignored when
+     *  ({@link #dropRateOfEdge}/{@link #downMeanOfEdge}, cv {@link #downCV}): its next drop comes
+     *  one up-spell after the wait, so the storm's members do not drop again in sync. Ignored when
      *  {@link #cohortStormsOnly} = true (storms-only regime). */
     public double cohortScatterDelay = 90.0;
 

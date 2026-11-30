@@ -52,7 +52,7 @@ import backfill.policy.SchedulingPolicy;
  *
  * <p>Usage: {@code java backfill.run.SelfTest [fast|default|full]} - {@code fast} = part A only,
  * {@code default} = A + B on the base scenario + C, {@code full} = additionally B on storm,
- * overload and dominant-imbalance scenarios. Exit code 0 = all hard checks passed, 1 = failure.
+ * storm + scattered, overload and dominant-imbalance scenarios. Exit code 0 = all hard checks passed, 1 = failure.
  * Soft expectations (qualitative policy ordering) only print {@code WARN}.</p>
  */
 public final class SelfTest {
@@ -91,6 +91,7 @@ public final class SelfTest {
         cases.add(baseCase());
         if (mode.equals("full")) {
             cases.add(stormCase());
+            cases.add(stormScatterCase());
             cases.add(overloadCase());
             cases.add(dominantCase());
         }
@@ -119,6 +120,17 @@ public final class SelfTest {
         p.simDuration = 150.0;
         p.outageMode = OutageMode.COHORT;
         p.seed = 7;
+        return p;
+    }
+
+    /** COHORT with cohortStormsOnly = false: storms on top of per-edge scattered drops. Two storms
+     *  restore inside the window, so storms hit edges that still hold a pending scattered move;
+     *  OutageController fails fast if any edge ever runs two outage chains. */
+    private static SimParams stormScatterCase() {
+        SimParams p = stormCase();
+        p.name = "st_storm_scatter";
+        p.simDuration = 300.0;
+        p.cohortStormsOnly = false;
         return p;
     }
 
