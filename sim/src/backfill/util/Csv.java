@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 
 /** Minimal streaming CSV writer (values are escaped; commas inside cells become semicolons). */
 public final class Csv implements Closeable {
@@ -41,8 +42,12 @@ public final class Csv implements Closeable {
         out.println(sb);
     }
 
+    /** Flushes and closes. PrintWriter swallows IOExceptions, so a write that failed earlier (a full
+     *  disk, a locked file) would leave a silently truncated CSV: the run fails instead. */
     @Override public void close() {
         out.flush();
+        boolean failed = out.checkError();
         out.close();
+        if (failed) throw new UncheckedIOException(new IOException("writing " + path + " failed"));
     }
 }

@@ -218,8 +218,6 @@ public final class UnitRegistry {
         long leftNew = 0, leftBack = 0;
         for (EgressUnit u : live.values()) { if (u.isNew) leftNew++; else leftBack++; }
 
-        double window = Math.max(1e-9, simEndTime - simDataStart);
-
         double[] pctNew = percentiles(delaysNew, inResNew);
         double[] pctBack = percentiles(delaysBack, inResBack);
         double meanNew = nNew > 0 ? sumDelayNew / nNew : 0;
