@@ -15,6 +15,10 @@ $clSim    = Join-Path $build "classes"
 $jars = (Get-ChildItem -Recurse -Path (Join-Path $repo "iFogSim2-vendor\jars") -Filter *.jar |
          ForEach-Object { $_.FullName }) -join ";"
 
+# javac @argfile: one argument per line, in double quotes because the repo path may contain
+# spaces, with forward slashes because javac reads a backslash inside quotes as an escape.
+function Quote([string]$arg) { '"' + ($arg -replace '\\', '/') + '"' }
+
 # ---- vendor (cached: skipped when already compiled) ----
 if (-not (Test-Path (Join-Path $clVendor "org"))) {
     Write-Host "[build] compiling iFogSim2-vendor ..."
@@ -25,9 +29,9 @@ if (-not (Test-Path (Join-Path $clVendor "org"))) {
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.Add("-encoding"); $lines.Add("UTF-8")
     $lines.Add("-nowarn")
-    $lines.Add("-cp");      $lines.Add($jars)
-    $lines.Add("-d");       $lines.Add($clVendor)
-    foreach ($s in $srcs) { $lines.Add($s) }
+    $lines.Add("-cp");      $lines.Add((Quote $jars))
+    $lines.Add("-d");       $lines.Add((Quote $clVendor))
+    foreach ($s in $srcs) { $lines.Add((Quote $s)) }
     [System.IO.File]::WriteAllLines($opts, $lines, [System.Text.UTF8Encoding]::new($false))
     & $javac "@$opts"
     if ($LASTEXITCODE -ne 0) { throw "[build] vendor compile FAILED" }
@@ -41,9 +45,9 @@ $opts = Join-Path $build "sim_opts.txt"
 $lines = [System.Collections.Generic.List[string]]::new()
 $lines.Add("-encoding"); $lines.Add("UTF-8")
 $lines.Add("-nowarn")
-$lines.Add("-cp");      $lines.Add("$clVendor;$jars")
-$lines.Add("-d");       $lines.Add($clSim)
-foreach ($s in $srcs) { $lines.Add($s) }
+$lines.Add("-cp");      $lines.Add((Quote "$clVendor;$jars"))
+$lines.Add("-d");       $lines.Add((Quote $clSim))
+foreach ($s in $srcs) { $lines.Add((Quote $s)) }
 [System.IO.File]::WriteAllLines($opts, $lines, [System.Text.UTF8Encoding]::new($false))
 & $javac "@$opts"
 if ($LASTEXITCODE -ne 0) { throw "[build] simulator compile FAILED" }

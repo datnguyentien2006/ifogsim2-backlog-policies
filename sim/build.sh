@@ -25,14 +25,15 @@ esac
 # jar separator: ':' on Unix (Windows Git-Bash handled by build.ps1 instead)
 jars=$(find "$repo/iFogSim2-vendor/jars" -name '*.jar' -printf '%p:' | sed 's/:$//')
 
+# javac @argfile entries are double-quoted: the repo path may contain spaces.
 # ---- vendor (cached: skipped when already compiled) ----
 if [ ! -d "$clVendor/org" ]; then
     echo "[build] compiling iFogSim2-vendor ..."
     mkdir -p "$clVendor"
     opts="$build/vendor_opts.txt"
     {
-        printf -- '-encoding\nUTF-8\n-nowarn\n-cp\n%s\n-d\n%s\n' "$jars" "$clVendor"
-        find "$repo/iFogSim2-vendor/src" -name '*.java' -printf '%p\n'
+        printf -- '-encoding\nUTF-8\n-nowarn\n-cp\n"%s"\n-d\n"%s"\n' "$jars" "$clVendor"
+        find "$repo/iFogSim2-vendor/src" -name '*.java' -printf '"%p"\n'
     } > "$opts"
     javac "@$opts"
 fi
@@ -41,8 +42,8 @@ fi
 mkdir -p "$clSim"
 opts="$build/sim_opts.txt"
 {
-    printf -- '-encoding\nUTF-8\n-nowarn\n-cp\n%s\n-d\n%s\n' "$clVendor:$jars" "$clSim"
-    find "$repo/sim/src" -name '*.java' -printf '%p\n'
+    printf -- '-encoding\nUTF-8\n-nowarn\n-cp\n"%s"\n-d\n"%s"\n' "$clVendor:$jars" "$clSim"
+    find "$repo/sim/src" -name '*.java' -printf '"%p"\n'
 } > "$opts"
 javac "@$opts"
 echo "[build] OK -> $clSim"
