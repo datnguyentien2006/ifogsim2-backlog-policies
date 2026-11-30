@@ -1,118 +1,103 @@
-# Backfill scheduling simulation — edge → receiving center (Topic 2)
+# Backfill scheduling simulation — edge → receiving center (Topic 2, HK261)
 
 A complete, reproducible comparison of **four data-backfill scheduling policies** on a
 fog/edge topology built with **iFogSim2**: several edge servers with realistic link outages
 feed one receiving center; when a link is down, generated data waits as *backfill* and must
 be scheduled back without starving *fresh* data.
 
+> **Full technical specification & report:** see [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md)
+> (covers the simulation model, policy extension guide, `SelfTest`, web demonstrator,
+> statistical methodology, full 20-replication + `storm × ρ` results, and demo walkthrough).
+
 ## The four policies (identical inputs, fair fight)
 
 | key | policy | in one sentence |
-|-----|--------|-----------------|
+|---|---|---|
 | `fifo` | FIFO | strict generation order — fresh data queues behind the accumulated backlog |
-| `rr` | Round-robin | budget split in turn over connected edges with data |
-| `ratelimit` | Rate-limit | backfill goes at a **fixed rate R** no matter the backlog; remainder → fresh data |
-| `newfirst` | New-data-first | fresh data first; backlog gets only a small fixed quota q |
+| `rr` | Round-robin | budget split in turn over connected edges with data; unused quota is redistributed |
+| `ratelimit` | Rate-limit | backfill goes at a **fixed rate `R = 0.5·C`** regardless of backlog size; remainder → fresh data |
+| `newfirst` | New-data-first | fresh data first; backlog gets only a small fixed quota `q = 0.05·C` |
 
 All four receive **the same everything** per run: queues, arrival streams (per-sensor seeded
-Poisson), outage timelines (separate stream), token budget, seed. The scheduler only
-executes a policy's decisions — it never overrides them.
-
-The outage model gives **each edge its own link-loss parameters** (project requirement):
-drop probability and outage duration ramp linearly around the fleet means
-(`dropRatePerEdge`, `downMean`) — edge 0 is the least reliable link, edge N−1 the most
-reliable (`outageRateSpread = 0.5`, `outageDownSpread = 0.3`; set both to 0 for the legacy
-uniform model). `storm` (COHORT) outages are fleet-wide events and ignore the spread; the default
-storm regime is **storms-only** (`cohortStormsOnly = true`): a reconnected edge stays up until a
-later storm picks it, so the regime is exactly "many edges reconnect together". Setting
-`cohortStormsOnly = false` mixes the storm with scattered drops — a reconnected member waits
-`cohortScatterDelay` seconds (default 90 s) and then resumes its own per-edge SCATTERED clock; the
-web mirror exposes both sub-modes (see docs/MODEL.md §5).
-Both spells follow a configurable distribution (`upSpellDist`, `downSpellDist`: exponential,
-lognormal, uniform or deterministic; defaults exponential / lognormal, see docs/MODEL.md §5).
+Poisson), outage timelines (separate stream), token budget (`120` tokens/tick at `C = 1200 u/s`,
+`ΔT = 0.1 s`), and seed. The scheduler executes a policy's decisions verbatim.
 
 ## Repository layout
 
-```
-iFogSim2-vendor/     pristine upstream Cloudslab/iFogSim2 (unchanged)
-sim/                 our framework (Java, plain javac build — no Maven)
-    build.ps1 / run.ps1    build + run/grid driver (Windows PowerShell)
-    src/backfill/          model, devices, controllers, policies, metrics, runners
-    build/                 compiled vendor + our classes (git-ignorable)
-web/                 visual demo + in-browser batch compare (pure JS, no dependencies)
-    index.html / style.css / engine.js / app.js
-    test/engine_test.js    headless parity + conservation test (node web/test/engine_test.js)
-    WEB.md lives in docs/ — full guide: knobs, canvas, charts, batch mode, parity contract
-analysis/            Python scripts that aggregate results into tables/figures; stats.py = statistical analysis
-results/runs/        CSVs: <scenario>/run_<scenario>_s<seed>_<policy>{_run,_tick}.csv (seeds 0-4)
-results/replications/  extra replications for the statistics (seeds 5-19, run CSVs only)
-docs/                MODEL.md (the model spec), ADD_POLICY.md, SELFTEST.md, REPORT.md,
-                     STATISTICS.md + REPORT_VI.md (statistical method and report, Vietnamese)
-tools/jdk-21...      local JDK 21 (upstream iFogSim2 needs SequencedCollection API)
+```text
+iFogSim2-vendor/        pristine upstream Cloudslab/iFogSim2 (unchanged)
+sim/                    Java simulation framework (plain javac build — no Maven)
+  build.ps1 / build.sh  compile vendor (cached) + framework into sim/build/
+  run.ps1 / run.sh      run single scenario, experiment grid, or SelfTest
+  demo.ps1 / demo.sh    print verdicts from committed runs, run quick live demo, or open web/
+  src/backfill/         model, devices, controllers, policies, metrics, runners
+web/                    visual demo + in-browser batch compare (pure JS, no dependencies)
+  index.html / style.css / engine.js / app.js
+  test/engine_test.js / test/variants_test.js
+analysis/               Python scripts and script-generated output tables/figures
+  stats.py              20-replication statistical analysis -> analysis/stats/*, STATS.md, figures/
+  crossing.py           storm × load crossing -> analysis/crossing/*, CROSSING.md, figures/
+  analyze.py            5-seed summary tables -> analysis/tables.md, figures/
+results/
+  runs/                 200 runs (10 scenarios × 4 policies × seeds 0–4, run + tick CSVs)
+  replications/         600 extra runs (seeds 5–19, run CSVs only)
+  crossing/             240 storm × load runs (storm_rho0.4/0.9/1.1 × 4 policies × 20 seeds)
+  summary_runs.csv      consolidated 800-run summary CSV
+docs/
+  TECHNICAL_SPEC.md     unified Vietnamese technical specification, methodology, results & demo guide
 ```
 
 ## Quick start
 
-Harness prerequisites: **JDK 21** on your machine (the upstream
-iFogSim2 needs the `SequencedCollection` API). The `tools/` directory holds a local copy of
-Eclipse Temurin 21 (excluded from git via `.gitignore` as it is ~500 MB — install your own
-or reuse this one).
+**Prerequisites:** **JDK 21+** (upstream `iFogSim2` uses `SequencedCollection` / `List.getLast()`;
+scripts detect `tools/jdk-21.0.12.1+1` if present, otherwise `JAVA_HOME` or `PATH`).
+Python 3 + [`analysis/requirements.txt`](analysis/requirements.txt) is needed for statistical
+scripts, and Node.js is optional for headless web parity tests.
 
 Windows (PowerShell):
 
 ```powershell
-# one run (compiles the vendor once if needed, then the framework)
-.\sim\run.ps1 run -Policy fifo -Scenario base -Seed 0        # -> results\runs\base\*.csv
+# compile and run a single scenario
+.\sim\run.ps1 run -Policy fifo -Scenario base -Seed 0
 
-# full experiment grid (10 scenarios x 4 policies x seeds), ~6-11 s per run
+# framework self-test (equal inputs, conservation, capacity bound, determinism)
+.\sim\run.ps1 test
+
+# full 5-seed experiment grid (10 scenarios × 4 policies × 5 seeds = 200 runs)
 .\sim\run.ps1 grid -Seeds 5
 
-# framework self-test (equal inputs, conservation, capacity bound)
-.\sim\run.ps1 test
+# statistical analysis & demo
+pip install -r analysis/requirements.txt
+python analysis/stats.py --no-figures
+python analysis/crossing.py
+python analysis/analyze.py
+.\sim\demo.ps1
 ```
 
-Linux/macOS (bash mirrors of the same commands):
+Linux / macOS (bash mirrors):
 
 ```bash
-./sim/run.sh run  -P fifo -S base -s 0     # one run
-./sim/run.sh grid -s 5                     # full grid
-./sim/run.sh test                          # self-test
+./sim/run.sh run -P fifo -S base -s 0
+./sim/run.sh test
+./sim/run.sh grid -s 5
+./sim/demo.sh
 ```
 
-Web demo and tests:
-
-```text
-# web visual demo: just open web\index.html in a browser
-# web headless test:  node web\test\engine_test.js
-```
-
-Scenario slices of the experiment grid (all one-factor-at-a-time from `base`):
-
-* `base` (N=6, ρ=0.7, EVEN, SCATTERED), `N4/N10/N16`, `ρ ∈ {0.4, 0.9, 1.1}`,
-  `imbalance_zipf`, `imbalance_dominant`, `storm` (= COHORT outage regime).
-* `results/runs/<scenario>/...` — summaries in `*_run.csv`, 0.1 s time series in `*_tick.csv`.
-* Storm × load crossing, outside the grid: `storm_rho0.4`, `storm_rho0.9`, `storm_rho1.1`
-  (`ScenarioGrid.crossing()`, the `storm` regime at the other loads of the ρ sweep), 20 seeds each in
-  `results/crossing/` (run CSVs; seed 0 also keeps its tick CSV). Tables: `analysis/CROSSING.md`.
-
-Report with measured conclusions: `docs/REPORT.md`.
-
-Statistical report (Vietnamese): `docs/REPORT_VI.md` re-analyses the grid with **20 replications
-per cell** (seeds 0-19): confidence intervals, paired comparisons under common random numbers,
-Friedman and Holm-adjusted pairwise tests. Method: `docs/STATISTICS.md`; generated tables:
-`analysis/STATS.md`; figures: `analysis/figures/stats_*.png`.
+Web visual demo and headless parity tests:
 
 ```powershell
-pip install -r analysis/requirements.txt
-python analysis/stats.py                    # tables, CSVs and figures from results/runs + results/replications
-python analysis/crossing.py                 # storm x load crossing -> analysis/CROSSING.md, analysis/crossing/*
-.\sim\run.ps1 grid -FirstSeed 5 -Seeds 15 -Jobs 2 -NoTicks -OutDir results/replications   # regenerate the replications
-.\sim\run.ps1 grid -Scenario crossing -Seeds 1 -OutDir results/crossing                       # crossing, seed 0 (with ticks)
-.\sim\run.ps1 grid -Scenario crossing -FirstSeed 1 -Seeds 19 -Jobs 2 -NoTicks -OutDir results/crossing
-.\sim\demo.ps1                              # demo: print the verdicts from the committed results
-.\sim\demo.ps1 -Mode quick -Scenario storm  # demo: run 4 policies x 10 seeds live, then analyse
+# visual demo: open web\index.html directly in any browser (or .\sim\demo.ps1 -Mode web)
+# headless tests (copy outside any parent directory whose package.json sets "type": "module"):
+$t = Join-Path $env:TEMP "web_test_copy"; Copy-Item -Recurse web $t
+node "$t\test\engine_test.js"; node "$t\test\variants_test.js"
+Remove-Item -Recurse -Force $t
 ```
 
-See `docs/MODEL.md` for the exact model semantics, `docs/WEB.md` for the visual demo
-and `docs/ADD_POLICY.md` to add a policy. An external bug-report review (15 findings) was
-independently verified and actioned — see `docs/BUG-REPORT-RESPONSE.md`.
+## Generated tables & further reading
+
+* [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md) — complete specification, policy extension
+  guide, experimental results (800 grid runs + 240 crossing runs), and presentation demo script.
+* [`analysis/STATS.md`](analysis/STATS.md) — full 20-replication tables, CIs, pairwise tests,
+  sweeps, and replication adequacy.
+* [`analysis/CROSSING.md`](analysis/CROSSING.md) — full `storm × ρ` crossing tables.
+* [`analysis/tables.md`](analysis/tables.md) — 5-seed mean summary tables from `results/runs/`.
