@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.core.SimEntity;
@@ -38,10 +39,34 @@ public class SchedulerEntity extends SimEntity {
     private final SchedulingPolicy policy;
 
     public SchedulerEntity(String name, SimParams params, List<EdgeServerDevice> edges, SchedulingPolicy policy) {
-        super(name);
+        super(validatedName(name, params, edges, policy));
         this.p = params;
         this.edges = edges;
         this.policy = policy;
+    }
+
+    /** Validates the arguments before SimEntity registers the entity with CloudSim. */
+    private static String validatedName(String name, SimParams params, List<EdgeServerDevice> edges,
+                                        SchedulingPolicy policy) {
+        Objects.requireNonNull(params, "params");
+        Objects.requireNonNull(edges, "edges");
+        Objects.requireNonNull(policy, "policy");
+        requirePositive(params.centerCapacity, "centerCapacity");
+        requirePositive(params.decisionInterval, "decisionInterval");
+        // Shares of the center capacity: above 1 the rate R or the quota q would exceed the budget.
+        requireUnitRange(params.rateLimitFactor, "rateLimitFactor");
+        requireUnitRange(params.backfillQuotaFactor, "backfillQuotaFactor");
+        return name;
+    }
+
+    private static void requirePositive(double value, String name) {
+        if (!Double.isFinite(value) || value <= 0)
+            throw new IllegalArgumentException(name + " must be finite and > 0, got " + value);
+    }
+
+    private static void requireUnitRange(double value, String name) {
+        if (!(value >= 0 && value <= 1))
+            throw new IllegalArgumentException(name + " must be in [0, 1], got " + value);
     }
 
     @Override

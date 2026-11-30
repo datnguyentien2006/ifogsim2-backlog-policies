@@ -100,6 +100,7 @@ function rateOfEdge(cfg, i) {
         return total * (1 / Math.pow(1 + i, cfg.zipfAlpha)) / z;
     }
     if (cfg.imbalance === "DOMINANT") {
+        if (n === 1) return total;   // a single edge carries the whole load
         return (i === 0) ? cfg.dominantShare * total
             : (1 - cfg.dominantShare) * total / Math.max(1, n - 1);
     }
@@ -241,7 +242,7 @@ const Policies = {
         make() { return {
             key: "newfirst", name: this.name, description: this.description,
             allocate(now, tokens, edges, sink, cfg) {
-                const quota = QuotaTokensPerTick(cfg);
+                const quota = Math.min(QuotaTokensPerTick(cfg), Math.floor(tokens));
                 const grantedBack = drainOldestGlobal(edges, sink, quota, "BACK");
                 const remaining = Math.floor(tokens) - grantedBack;
                 if (remaining > 0) drainOldestGlobal(edges, sink, remaining, "NEW");

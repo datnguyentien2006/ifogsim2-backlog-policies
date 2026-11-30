@@ -80,10 +80,12 @@ Each policy gets `tokens` (⌊C·ΔT⌋) + queue views + its immutable knobs and
 | `fifo`      | FIFO (generation order)  | Strict global order across ALL queues of connected edges: whichever unit was generated first is served first. After a reconnect, the huge backlog is at the head, so **fresh data queues behind the backlog** until it drains. |
 | `rr`        | Round-robin              | The per-tick budget IS split evenly, in turn, over connected edges holding data (disconnected/empty edges are skipped); a rotating pointer prevents systematic favoritism. Each edge drains its own merged queue oldest-first. Quota left unused by an edge (its queues held fewer units than its share) is **not discarded** — it is passed on, in turn, to edges that still hold data. Otherwise fair per edge, but the per-tick share limits the drain rate on a reconnecting edge. |
 | `ratelimit` | Rate-limit (fixed R)     | **Backfill transmits at a fixed rate R = rateLimitFactor·C, regardless of backlog size.** The rate is reserved each tick (oldest backfill first); whichever units R does not consume are given to fresh data (oldest-first). The backlog drains in exactly `B/R` seconds — predictable, and the center keeps at least (1−f) of C free during drains. Default R-factor: 0.5 → R = 600 u/s. |
-| `newfirst`  | New-data-first (quota q) | Fresh data has absolute priority; the backlog may transmit only a small fixed quota q = quotaFactor·C per tick (5% → 60 u/s), reserved before the fresh stream so the quota survives a fresh-data flood. Fresh latency is excellent; the backlog may essentially never drain under moderate outages. |
+| `newfirst`  | New-data-first (quota q) | Fresh data has absolute priority; the backlog may transmit only a small fixed quota q = quotaFactor·C per tick (5% → 60 u/s; never more than the tick's tokens), reserved before the fresh stream so the quota survives a fresh-data flood. Fresh latency is excellent; the backlog may essentially never drain under moderate outages. |
 
 All four obey the same rules: never grant to a disconnected edge; never grant more than
-the tokens allow; ordering inside a bucket is global generation order (FIFO).
+the tokens allow; ordering inside a bucket is global generation order (FIFO). Both knobs are
+shares of C and must lie in `[0, 1]`: `SchedulerEntity` rejects other values (and a
+non-positive `C` or `ΔT`) before the run starts.
 
 ## 7. Metrics (per run and per tick)
 

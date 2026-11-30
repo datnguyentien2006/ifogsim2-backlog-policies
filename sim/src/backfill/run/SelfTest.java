@@ -15,6 +15,7 @@ import backfill.BackfillSim;
 import backfill.SimParams;
 import backfill.SimParams.ImbalanceMode;
 import backfill.SimParams.OutageMode;
+import backfill.controllers.SchedulerEntity;
 import backfill.policy.AllocationSink;
 import backfill.policy.EdgeQueueView;
 import backfill.policy.SchedulingPolicy;
@@ -32,6 +33,8 @@ import backfill.policy.SchedulingPolicy;
  * <ul>
  *   <li><b>A1</b> worked example: a reconnect burst with exact expected numbers per policy.</li>
  *   <li><b>A2</b> randomized contract check (fixed seed, so reproducible).</li>
+ *   <li><b>A3</b> the same checks with budgets below the fixed caps (fewer tokens than q or R).</li>
+ *   <li><b>A4</b> input validation: the scheduler rejects rate-limit/quota factors outside [0, 1].</li>
  * </ul>
  *
  * <h3>Part B - end-to-end invariants (real iFogSim2 runs, 4 policies, same scenario + seed)</h3>
@@ -62,6 +65,7 @@ public final class SelfTest {
             .map(SchedulingPolicy::key).toArray(String[]::new);
     private static final long FUZZ_SEED = 20261103L;
     private static final int FUZZ_CASES = 2000;
+    private static final int TIGHT_CASES = 500;
 
     private static int hardChecks = 0;
     private static int warnings = 0;
@@ -230,11 +234,41 @@ public final class SelfTest {
             int tokens = p.centerTokensPerTick();
             List<FakeEdge> state = randomEdges(rng, 1 + rng.nextInt(8), tokens);
             for (String key : POLICIES) {
-                verifyPolicyOnState(key, "case#" + c, p, tokens, state);
+                verifyPolicyOnState(key, "A2 case#" + c, p, tokens, state);
             }
         }
         ok("A2 randomized contract (" + FUZZ_CASES + " states x " + POLICIES.length + " policies): never grant to a down edge, "
                 + "never exceed tokens, never over-grant, exact allocation rule + oldest-first order");
+
+        // A3: a policy must honour the tokens it is given even when its own cap is larger
+        // (default knobs: q = 6, R = 60 per tick; budgets of 1..12 tokens).
+        SimParams dflt = ScenarioGrid.base();
+        int q = dflt.backfillQuotaTokensPerTick();
+        for (int c = 0; c < TIGHT_CASES; c++) {
+            int tokens = 1 + rng.nextInt(2 * q);
+            List<FakeEdge> state = randomEdges(rng, 1 + rng.nextInt(8), tokens);
+            for (String key : POLICIES) {
+                verifyPolicyOnState(key, "A3 case#" + c, dflt, tokens, state);
+            }
+        }
+        ok("A3 tight budgets (" + TIGHT_CASES + " states, 1-" + 2 * q + " tokens, below the quota q = " + q
+                + " and the rate R = " + dflt.rateLimitTokensPerTick() + "): same contract and allocation rules");
+
+        // A4: factors outside [0, 1] would let R or q exceed the per-tick budget
+        for (String knob : new String[] {"rateLimitFactor", "backfillQuotaFactor"}) {
+            for (double bad : new double[] {-0.1, 1.5, Double.NaN}) {
+                SimParams p = ScenarioGrid.base();
+                if (knob.equals("rateLimitFactor")) p.rateLimitFactor = bad; else p.backfillQuotaFactor = bad;
+                boolean rejected = false;
+                try {
+                    new SchedulerEntity("scheduler", p, List.of(), SchedulingPolicy.byKey("newfirst"));
+                } catch (IllegalArgumentException ex) {
+                    rejected = true;
+                }
+                check(rejected, "A4 SchedulerEntity accepted " + knob + " = " + bad);
+            }
+        }
+        ok("A4 input validation: rateLimitFactor / backfillQuotaFactor outside [0, 1] are rejected");
     }
 
     /**
@@ -276,7 +310,7 @@ public final class SelfTest {
 
     private static void verifyPolicyOnState(String key, String caseId, SimParams p, int tokens,
                                             List<FakeEdge> state) {
-        String ctx = "A2 " + key + " " + caseId + " [N=" + state.size() + ", tokens=" + tokens + "]";
+        String ctx = caseId + " " + key + " [N=" + state.size() + ", tokens=" + tokens + "]";
         List<FakeEdge> work = copyAll(state);
         Recorder rec = new Recorder(work);
         try {
@@ -304,7 +338,7 @@ public final class SelfTest {
                 expectSplit(ctx, rec, gb, gn, eligBack, eligNew);
             }
             case "newfirst" -> {
-                int gb = Math.min(p.backfillQuotaTokensPerTick(), eligBack.size());
+                int gb = Math.min(Math.min(p.backfillQuotaTokensPerTick(), tokens), eligBack.size());
                 int gn = Math.min(Math.max(0, tokens - gb), eligNew.size());
                 expectSplit(ctx, rec, gb, gn, eligBack, eligNew);
             }
